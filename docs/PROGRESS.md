@@ -95,7 +95,7 @@ gh release create v<ver> build/Inspire-<ver>-unsigned.dmg --title "..." --notes 
 
 ```bash
 swift build                          # 构建
-swift run TestMain                   # 全量测试（366 条）
+swift run TestMain                   # 全量测试（393 条）
 INSPIRE_PERF=1 swift run TestMain    # 追加大库性能基准
 bash scripts/make-app.sh             # 产出 build/Inspire.app（含 ONNX + 签名）
 bash scripts/make-dmg.sh             # 产出未签名 DMG

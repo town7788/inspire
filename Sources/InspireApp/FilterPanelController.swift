@@ -6,6 +6,8 @@ import InspireCore
 final class FilterPanelController: NSWindowController {
     var onApply: ((ItemFilter) -> Void)?
     var onClear: (() -> Void)?
+    /// 把当前表单内容保存为智能相册（不关闭筛选结果，交由上层弹名称输入）。
+    var onSaveSmartAlbum: ((ItemFilter) -> Void)?
 
     private let extField = NSTextField()
     private let minWidthField = NSTextField()
@@ -162,7 +164,10 @@ final class FilterPanelController: NSWindowController {
         apply.bezelStyle = .rounded
         let clear = NSButton(title: "清除", target: self, action: #selector(clearFilter))
         clear.bezelStyle = .rounded
-        let buttons = NSStackView(views: [clear, apply])
+        let saveAlbum = NSButton(
+            title: "保存为智能相册…", target: self, action: #selector(saveAsSmartAlbum))
+        saveAlbum.bezelStyle = .rounded
+        let buttons = NSStackView(views: [clear, saveAlbum, apply])
         buttons.orientation = .horizontal
         buttons.spacing = 12
         stack.addArrangedSubview(buttons)
@@ -231,7 +236,20 @@ final class FilterPanelController: NSWindowController {
             .filter { !$0.isEmpty }
     }
 
+    @objc private func saveAsSmartAlbum() {
+        let filter = currentFilter()
+        window?.orderOut(nil)
+        onSaveSmartAlbum?(filter)
+    }
+
     @objc private func applyFilter() {
+        let filter = currentFilter()
+        window?.orderOut(nil)
+        onApply?(filter)
+    }
+
+    /// 表单 → ItemFilter（应用与保存智能相册共用同一份映射）。
+    private func currentFilter() -> ItemFilter {
         var filter = ItemFilter()
         let exts = listValues(extField).map { $0.lowercased() }
         if !exts.isEmpty { filter.exts = Set(exts) }
@@ -276,8 +294,7 @@ final class FilterPanelController: NSWindowController {
         filter.modifiedFrom = int64OrNil(modifiedFromField)
         filter.modifiedTo = int64OrNil(modifiedToField)
         filter.includeDeleted = includeDeleted.state == .on
-        window?.orderOut(nil)
-        onApply?(filter)
+        return filter
     }
 
     @objc private func clearFilter() {

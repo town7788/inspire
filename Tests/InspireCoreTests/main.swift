@@ -1175,6 +1175,87 @@ let tests: [RegisteredTest] = [
     RegisteredTest("PluginRemoteTests.testUpdateReplacesInstalledPackageAndKeepsSourceURL") {
         try await PluginRemoteTests().testUpdateReplacesInstalledPackageAndKeepsSourceURL()
     },
+    // 层级标签（v0.3.0 S1）
+    RegisteredTest("TagHierarchyTests.testSetAndClearParentPersistsAcrossInstances") {
+        try TagHierarchyTests().testSetAndClearParentPersistsAcrossInstances()
+    },
+    RegisteredTest("TagHierarchyTests.testSetParentRejectsSelfParentWithoutWritingFile") {
+        try TagHierarchyTests().testSetParentRejectsSelfParentWithoutWritingFile()
+    },
+    RegisteredTest("TagHierarchyTests.testSetParentRejectsIndirectCycleWithoutWritingFile") {
+        try TagHierarchyTests().testSetParentRejectsIndirectCycleWithoutWritingFile()
+    },
+    RegisteredTest("TagHierarchyTests.testDescendantsAndAncestorsWalkMultipleLevels") {
+        try TagHierarchyTests().testDescendantsAndAncestorsWalkMultipleLevels()
+    },
+    RegisteredTest("TagHierarchyTests.testExpandIncludesSelfAndAllDescendants") {
+        try TagHierarchyTests().testExpandIncludesSelfAndAllDescendants()
+    },
+    RegisteredTest("TagHierarchyTests.testOldTagsFileWithoutHierarchyLoadsEmptyHierarchy") {
+        try TagHierarchyTests().testOldTagsFileWithoutHierarchyLoadsEmptyHierarchy()
+    },
+    RegisteredTest("TagHierarchyTests.testRemovingTagPromotesItsChildrenOneLevel") {
+        try TagHierarchyTests().testRemovingTagPromotesItsChildrenOneLevel()
+    },
+    RegisteredTest("TagHierarchyTests.testFilterExpandsSelectedTagToDescendants") {
+        try TagHierarchyTests().testFilterExpandsSelectedTagToDescendants()
+    },
+    RegisteredTest("TagHierarchyTests.testFilterWithoutExpanderKeepsExactTagMatch") {
+        try TagHierarchyTests().testFilterWithoutExpanderKeepsExactTagMatch()
+    },
+    RegisteredTest("TagHierarchyTests.testMaintenanceRenameIgnoresDescendantsEvenWithExpander") {
+        try TagHierarchyTests().testMaintenanceRenameIgnoresDescendantsEvenWithExpander()
+    },
+    // XMP 互操作（v0.3.0 S2）
+    RegisteredTest("XMPMetadataTests.testExportThenParseRoundTripsFields") {
+        try XMPMetadataTests().testExportThenParseRoundTripsFields()
+    },
+    RegisteredTest("XMPMetadataTests.testExportEscapesSpecialCharacters") {
+        try XMPMetadataTests().testExportEscapesSpecialCharacters()
+    },
+    RegisteredTest("XMPMetadataTests.testExportOmitsEmptyFields") {
+        try XMPMetadataTests().testExportOmitsEmptyFields()
+    },
+    RegisteredTest("XMPMetadataTests.testExportBuildsHierarchicalPaths") {
+        try XMPMetadataTests().testExportBuildsHierarchicalPaths()
+    },
+    RegisteredTest("XMPMetadataTests.testExportRejectsHierarchyCycle") {
+        try XMPMetadataTests().testExportRejectsHierarchyCycle()
+    },
+    RegisteredTest("XMPMetadataTests.testParseMissingFieldsReturnsEmpty") {
+        try XMPMetadataTests().testParseMissingFieldsReturnsEmpty()
+    },
+    RegisteredTest("XMPMetadataTests.testParseReadsRatingAttributeForm") {
+        try XMPMetadataTests().testParseReadsRatingAttributeForm()
+    },
+    RegisteredTest("XMPMetadataTests.testParseRejectsInvalidXML") {
+        try XMPMetadataTests().testParseRejectsInvalidXML()
+    },
+    RegisteredTest("XMPMetadataTests.testMergeUnionsTagsAndFillsEmptyFields") {
+        try XMPMetadataTests().testMergeUnionsTagsAndFillsEmptyFields()
+    },
+    RegisteredTest("XMPMetadataTests.testMergeKeepsExistingValuesAndCountsConflicts") {
+        try XMPMetadataTests().testMergeKeepsExistingValuesAndCountsConflicts()
+    },
+    // 智能相册（v0.3.0 S3）
+    RegisteredTest("SmartAlbumTests.testSaveListRenameDeleteAlbum") {
+        try SmartAlbumTests().testSaveListRenameDeleteAlbum()
+    },
+    RegisteredTest("SmartAlbumTests.testAlbumsPersistAcrossServiceInstancesWithFilterIntact") {
+        try SmartAlbumTests().testAlbumsPersistAcrossServiceInstancesWithFilterIntact()
+    },
+    RegisteredTest("SmartAlbumTests.testCorruptFileThrowsWithoutClearingIt") {
+        try SmartAlbumTests().testCorruptFileThrowsWithoutClearingIt()
+    },
+    RegisteredTest("SmartAlbumTests.testAlbumIDPrefixedAWithUppercaseAlnumAndUnique") {
+        try SmartAlbumTests().testAlbumIDPrefixedAWithUppercaseAlnumAndUnique()
+    },
+    RegisteredTest("SmartAlbumTests.testLegacyFileMissingAlbumsFieldLoadsEmpty") {
+        try SmartAlbumTests().testLegacyFileMissingAlbumsFieldLoadsEmpty()
+    },
+    RegisteredTest("SmartAlbumTests.testAlbumMissingFilterFieldLoadsEmptyFilter") {
+        try SmartAlbumTests().testAlbumMissingFilterFieldLoadsEmptyFilter()
+    },
 ]
 
 exit(TestRunner.run(tests))

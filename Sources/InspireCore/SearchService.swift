@@ -61,6 +61,8 @@ public struct ItemFilter: Equatable, Sendable, Codable {
     public var maxSize: Int64?
     public var tagsAll: [String]?
     public var tagsAny: [String]?
+    /// 标签维是否连后代一起命中（层级来自 `TagGroupService`，默认开）。
+    public var includeTagDescendants: Bool
     public var folderIDs: [String]?
     public var includeDeleted: Bool
     /// 空集 = 不限；命中任一选中档即通过。
@@ -83,6 +85,7 @@ public struct ItemFilter: Equatable, Sendable, Codable {
         modifiedFrom: Int64? = nil, modifiedTo: Int64? = nil,
         minSize: Int64? = nil, maxSize: Int64? = nil,
         tagsAll: [String]? = nil, tagsAny: [String]? = nil,
+        includeTagDescendants: Bool = true,
         folderIDs: [String]? = nil,
         includeDeleted: Bool = false,
         shapes: Set<AspectShape> = [],
@@ -110,6 +113,7 @@ public struct ItemFilter: Equatable, Sendable, Codable {
         self.maxSize = maxSize
         self.tagsAll = tagsAll
         self.tagsAny = tagsAny
+        self.includeTagDescendants = includeTagDescendants
         self.folderIDs = folderIDs
         self.includeDeleted = includeDeleted
         self.shapes = shapes
@@ -141,6 +145,8 @@ public struct ItemFilter: Equatable, Sendable, Codable {
         maxSize = try c.decodeIfPresent(Int64.self, forKey: .maxSize)
         tagsAll = try c.decodeIfPresent([String].self, forKey: .tagsAll)
         tagsAny = try c.decodeIfPresent([String].self, forKey: .tagsAny)
+        includeTagDescendants =
+            try c.decodeIfPresent(Bool.self, forKey: .includeTagDescendants) ?? true
         folderIDs = try c.decodeIfPresent([String].self, forKey: .folderIDs)
         includeDeleted = try c.decodeIfPresent(Bool.self, forKey: .includeDeleted) ?? false
         shapes = try c.decodeIfPresent(Set<AspectShape>.self, forKey: .shapes) ?? []
@@ -177,10 +183,14 @@ public struct QuickSwitchItem: Equatable, Sendable {
 public struct SearchService {
     public let store: LibraryStore
     public let index: IndexStore
+    /// 标签 → 自身 + 全部后代。nil = 不展开（旧调用点/无层级库的行为）。
+    /// 用闭包注入而不是直接依赖 TagGroupService：筛选层不读 `tags.json`，也不引入循环依赖。
+    public var tagExpander: ((String) -> [String])?
 
-    public init(store: LibraryStore, index: IndexStore) {
+    public init(store: LibraryStore, index: IndexStore, tagExpander: ((String) -> [String])? = nil) {
         self.store = store
         self.index = index
+        self.tagExpander = tagExpander
     }
 
     /// 关键词：FTS5 ∪ 拼音 ∪ name LIKE 三路合并去重（通路间 OR；FTS 内部 AND）。
@@ -326,10 +336,10 @@ public struct SearchService {
 
         var idSet = Set(rows.map(\.id))
         if let tagsAll = f.tagsAll, !tagsAll.isEmpty {
-            idSet.formIntersection(try index.idsByTags(tagsAll, mode: .all))
+            idSet.formIntersection(try idsTagged(with: tagsAll, mode: .all, in: f))
         }
         if let tagsAny = f.tagsAny, !tagsAny.isEmpty {
-            idSet.formIntersection(try index.idsByTags(tagsAny, mode: .any))
+            idSet.formIntersection(try idsTagged(with: tagsAny, mode: .any, in: f))
         }
         if let folders = f.folderIDs, !folders.isEmpty {
             let subtree = try descendantFolderIDs(folders)
@@ -357,6 +367,33 @@ public struct SearchService {
             idSet.subtract(try index.idsByTags(Array(excludedTags), mode: .any))
         }
         return idSet.sorted()
+    }
+
+    /// 标签维：每个标签先按「自身 + 全部后代」求并集，再按 mode 组合各标签的并集。
+    /// 不能把展开结果整串丢给 `idsByTags(.all)`——那会要求同一祖先下的每个后代都同时存在。
+    private func idsTagged(
+        with tags: [String], mode: IndexStore.TagMatchMode, in f: ItemFilter
+    ) throws -> Set<String> {
+        guard f.includeTagDescendants, let expander = tagExpander else {
+            return try index.idsByTags(tags, mode: mode)
+        }
+        var result: Set<String>?
+        for tag in tags {
+            let hits = try index.idsByTags(
+                Self.deduped(expander(tag), fallback: tag), mode: .any)
+            switch mode {
+            case .all: result = result.map { $0.intersection(hits) } ?? hits
+            case .any: result = (result ?? []).union(hits)
+            }
+        }
+        return result ?? []
+    }
+
+    /// 展开结果去重；退化的 expander（连自身都没返回）按「只命中自身」兜底，避免静默筛空。
+    static func deduped(_ names: [String], fallback: String) -> [String] {
+        var seen: Set<String> = []
+        let kept = names.filter { !$0.isEmpty && seen.insert($0).inserted }
+        return kept.isEmpty ? [fallback] : kept
     }
 
     /// 颜色维：单趟扫 palette 列，每行最多解码一次，且只在候选集内解码。

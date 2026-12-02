@@ -116,7 +116,10 @@ public final class TagMaintenance {
     // MARK: - 内部
 
     private func ids(tagged tag: String) throws -> [String] {
-        try search.filter(ItemFilter(tagsAll: [tag], includeDeleted: true))
+        // 改名/合并/删除都是「只动这个标签」：宿主的搜索带上层级展开后也必须排除后代，
+        // 否则删父标签会顺手把子标签从素材上抹掉。
+        try search.filter(
+            ItemFilter(tagsAll: [tag], includeTagDescendants: false, includeDeleted: true))
     }
 
     /// 就地改名并去重（改名后可能与已有新标签撞名），保持首次出现顺序。

@@ -556,6 +556,9 @@ final class MainViewController: NSViewController {
         sidebar.onRenameFolder = { [weak self] folderID in
             self?.promptRenameFolder(id: folderID)
         }
+        sidebar.onSelectSmartAlbum = { [weak self] albumID in
+            self?.applySmartAlbum(id: albumID)
+        }
         sidebar.onDeleteFolder = { [weak self] folderID in
             self?.deleteFolder(id: folderID)
         }
@@ -1734,6 +1737,9 @@ final class MainViewController: NSViewController {
                 self?.activeFilterIDs = nil
                 self?.refreshContent()
             }
+            filterPanel?.onSaveSmartAlbum = { [weak self] filter in
+                self?.promptSaveSmartAlbum(filter: filter)
+            }
         }
         filterPanel?.present()
     }
@@ -1911,8 +1917,122 @@ final class MainViewController: NSViewController {
         controller.present()
     }
 
-    private func tagManagerController() -> TagManagerWindowController {
-        if let tagManager { return tagManager }
+    // MARK: - XMP 互操作（v0.3.0 S2）
+
+    @objc func exportXMPAction(_ sender: Any?) {
+        let ids = selectedIDs()
+        guard !ids.isEmpty, let store = env.store else { return }
+        var hierarchy: [String: String] = [:]
+        do {
+            hierarchy = try TagGroupService(store: store).hierarchy().parents
+        } catch {
+            NSLog("xmp export: hierarchy unavailable: \(error)")
+        }
+        var exported = 0
+        var failed = 0
+        for id in ids {
+            do {
+                let meta = try store.readItemMetadata(id: id)
+                let sidecar = try store.originalFileURL(id: id).appendingPathExtension("xmp")
+                try XMPMetadata.export(meta: meta, hierarchy: hierarchy, to: sidecar)
+                exported += 1
+            } catch {
+                failed += 1
+                NSLog("xmp export failed for \(id): \(error)")
+            }
+        }
+        statusLabel.stringValue =
+            failed == 0
+            ? "已导出 XMP \(exported) 项"
+            : "已导出 XMP \(exported) 项，失败 \(failed) 项"
+    }
+
+    @objc func importXMPAction(_ sender: Any?) {
+        let ids = selectedIDs()
+        guard !ids.isEmpty, let store = env.store, let index = env.index else { return }
+        var merged = 0
+        var conflicts = 0
+        var skipped = 0
+        var failed = 0
+        for id in ids {
+            do {
+                let sidecar = try store.originalFileURL(id: id).appendingPathExtension("xmp")
+                guard FileManager.default.fileExists(atPath: sidecar.path) else {
+                    skipped += 1
+                    continue
+                }
+                let parsed = try XMPMetadata.parse(at: sidecar)
+                let meta = try store.readItemMetadata(id: id)
+                let result = XMPMerge.merge(parsed: parsed, into: meta)
+                conflicts += result.conflicts.count
+                guard result.isChanged else { continue }
+                try StoreWriteGate.shared.withLock {
+                    try store.writeItemMetadata(result.metadata)
+                    let inspire = try store.readInspireMeta(id: id)
+                    try index.upsert(meta: result.metadata, inspire: inspire)
+                }
+                merged += 1
+            } catch {
+                failed += 1
+                NSLog("xmp import failed for \(id): \(error)")
+            }
+        }
+        do {
+            try env.reloadLibraryData()
+        } catch {
+            NSLog("reload after xmp import failed: \(error)")
+        }
+        refreshContent()
+        statusLabel.stringValue =
+            "XMP 合并 \(merged) 项（冲突 \(conflicts)、无 sidecar \(skipped)、失败 \(failed)）"
+    }
+
+    // MARK: - 智能相册（v0.3.0 S3）
+
+    private func applySmartAlbum(id: String) {
+        guard let store = env.store, let search = env.search else { return }
+        do {
+            let album = try SmartAlbumService(store: store).album(id: id)
+            let ids = try search.filter(album.filter)
+            // 先切视图（select 会触发智能视图回调并清空筛选），再落筛选结果，顺序不能反。
+            sidebar.select(smart: .all, folderID: nil)
+            activeFolderID = nil
+            activeSmart = .all
+            activeSearchIDs = nil
+            activeColorIDs = nil
+            activeFilterIDs = ids
+            refreshContent()
+            recordLocation()
+            statusLabel.stringValue = "智能相册「\(album.name)」→ \(ids.count) 项"
+        } catch {
+            NSLog("smart album apply failed for \(id): \(error)")
+            statusLabel.stringValue = "智能相册应用失败: \(error)"
+        }
+    }
+
+    private func promptSaveSmartAlbum(filter: ItemFilter) {
+        guard let store = env.store else { return }
+        let alert = NSAlert()
+        alert.messageText = "保存为智能相册"
+        alert.informativeText = "为当前筛选条件取个名字，以后可从侧栏一键应用。"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = "智能相册名称"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "保存")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        do {
+            _ = try SmartAlbumService(store: store).save(name: name, filter: filter)
+            sidebar.reloadSmartAlbums()
+            statusLabel.stringValue = "已保存智能相册「\(name)」"
+        } catch {
+            presentOrganizeFailure("保存智能相册", error)
+        }
+    }
+
+    private func tagManagerController() -> TagManagerWindowController {        if let tagManager { return tagManager }
         let controller = TagManagerWindowController(env: env)
         controller.onTagsChanged = { [weak self] in
             guard let self else { return }

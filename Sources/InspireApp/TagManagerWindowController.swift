@@ -25,6 +25,9 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
         let tag: String
         let count: Int
         let groupNames: [String]
+        let parent: String?
+        /// 层级缩进深度（0 = 根标签）。
+        let depth: Int
     }
 
     private let groupTable = NSTableView()
@@ -38,11 +41,15 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
     private let renameTagButton = NSButton()
     private let mergeButton = NSButton()
     private let deleteTagButton = NSButton()
+    private let setParentButton = NSButton()
+    private let clearParentButton = NSButton()
 
     private var tagGroups: [TagGroup] = []
     private var usageRows: [TagUsage] = []
     private var groupRows: [GroupRow] = []
     private var tagRows: [TagRow] = []
+    /// 子标签 → 直接父标签（`tags.json` 的 hierarchy）。
+    private var parents: [String: String] = [:]
     private var selectedGroupID: String?
     /// 程序化改选中会再触发 selectionDidChange，用它挡住递归重建。
     private var isReloading = false
@@ -119,7 +126,16 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
         tagButtons.spacing = 6
         tagButtons.translatesAutoresizingMaskIntoConstraints = false
 
-        for view in [groupTitle, groupScroll, groupButtons, tagButtons, tagScroll] {
+        configure(setParentButton, "设父标签…", #selector(setParentAction))
+        configure(clearParentButton, "取消父标签", #selector(clearParentAction))
+        let hierarchyButtons = NSStackView(views: [setParentButton, clearParentButton])
+        hierarchyButtons.orientation = .horizontal
+        hierarchyButtons.spacing = 6
+        hierarchyButtons.translatesAutoresizingMaskIntoConstraints = false
+
+        for view in [
+            groupTitle, groupScroll, groupButtons, tagButtons, hierarchyButtons, tagScroll,
+        ] {
             content.addSubview(view)
         }
         window.contentView = content
@@ -143,7 +159,13 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
             tagButtons.trailingAnchor.constraint(
                 lessThanOrEqualTo: content.trailingAnchor, constant: -14),
 
-            tagScroll.topAnchor.constraint(equalTo: tagButtons.bottomAnchor, constant: 8),
+            hierarchyButtons.topAnchor.constraint(equalTo: tagButtons.bottomAnchor, constant: 6),
+            hierarchyButtons.leadingAnchor.constraint(
+                equalTo: groupScroll.trailingAnchor, constant: 14),
+            hierarchyButtons.trailingAnchor.constraint(
+                lessThanOrEqualTo: content.trailingAnchor, constant: -14),
+
+            tagScroll.topAnchor.constraint(equalTo: hierarchyButtons.bottomAnchor, constant: 8),
             tagScroll.leadingAnchor.constraint(
                 equalTo: groupScroll.trailingAnchor, constant: 14),
             tagScroll.trailingAnchor.constraint(
@@ -206,6 +228,7 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
         }
         do {
             tagGroups = try services.groups.listGroups()
+            parents = try services.groups.hierarchy().parents
             usageRows = try services.maintenance.usage()
         } catch {
             presentError("读取标签失败", error)
@@ -241,6 +264,8 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
         var counts: [String: Int] = [:]
         for row in usageRows { counts[row.tag] = row.count }
         for tag in tagGroups.flatMap(\.tags) where counts[tag] == nil { counts[tag] = 0 }
+        // 父标签可能只是层级里的分组节点：也要出现在列表里，否则子标签无处可挂。
+        for tag in parents.values where counts[tag] == nil { counts[tag] = 0 }
         var namesByTag: [String: [String]] = [:]
         for group in tagGroups {
             for tag in group.tags where !namesByTag[tag, default: []].contains(group.name) {
@@ -251,16 +276,46 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
             selectedGroupID.flatMap { id in
                 tagGroups.first(where: { $0.id == id })?.tags
             } ?? [])
-        var rows: [TagRow] = []
-        for (tag, count) in counts {
-            let groupNames = namesByTag[tag] ?? []
+        var members: Set<String> = []
+        for (tag, _) in counts {
             // 选中组时：该组成员 + 未归入任何组的标签（spec S3.3）。
             if selectedGroupID != nil {
-                guard groupTagSet.contains(tag) || groupNames.isEmpty else { continue }
+                guard groupTagSet.contains(tag) || (namesByTag[tag] ?? []).isEmpty else { continue }
             }
-            rows.append(TagRow(tag: tag, count: count, groupNames: groupNames))
+            members.insert(tag)
         }
-        rows.sort { $0.count == $1.count ? $0.tag < $1.tag : $0.count > $1.count }
+        var childrenByParent: [String: [String]] = [:]
+        var roots: [String] = []
+        for tag in members {
+            if let parent = parents[tag], members.contains(parent) {
+                childrenByParent[parent, default: []].append(tag)
+            } else {
+                roots.append(tag)
+            }
+        }
+        // 计数降序、同数按名称升序；层级只决定「谁挂在谁下面」。
+        func ordered(_ tags: [String]) -> [String] {
+            tags.sorted { lhs, rhs in
+                let l = counts[lhs] ?? 0
+                let r = counts[rhs] ?? 0
+                return l == r ? lhs < rhs : l > r
+            }
+        }
+        var rows: [TagRow] = []
+        var emitted: Set<String> = []
+        func appendRows(_ tags: [String], depth: Int) {
+            for tag in ordered(tags) where emitted.insert(tag).inserted {
+                rows.append(
+                    TagRow(
+                        tag: tag, count: counts[tag] ?? 0, groupNames: namesByTag[tag] ?? [],
+                        parent: parents[tag], depth: depth))
+                appendRows(childrenByParent[tag] ?? [], depth: depth + 1)
+            }
+        }
+        appendRows(roots, depth: 0)
+        // 手改过的文件可能留下环：环里的标签挂不上任何根，退回平坦展示，别让它们消失。
+        let stranded = members.subtracting(emitted)
+        if !stranded.isEmpty { appendRows(Array(stranded), depth: 0) }
         tagRows = rows
     }
 
@@ -285,6 +340,8 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
         renameTagButton.isEnabled = tags.count == 1
         mergeButton.isEnabled = tags.count == 1
         deleteTagButton.isEnabled = !tags.isEmpty
+        setParentButton.isEnabled = tags.count == 1
+        clearParentButton.isEnabled = tags.count == 1 && parents[tags[0].tag] != nil
     }
 
     // MARK: - 组操作
@@ -367,6 +424,41 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
         }
     }
 
+    // MARK: - 层级
+
+    @objc private func setParentAction() {
+        guard let services = services() else { return presentNotReady() }
+        let rows = selectedTagRows()
+        guard rows.count == 1, let row = rows.first else { return }
+        guard
+            let parent = promptText(
+                title: "设父标签",
+                message: "把「\(row.tag)」挂到哪个父标签下（父标签不存在则作为层级节点新建）：",
+                value: parents[row.tag] ?? "")
+        else { return }
+        do {
+            try services.groups.setParent(tag: row.tag, parent: parent)
+            refresh()
+            // 层级变了，「选父标签也中后代」的筛选结果跟着变，宿主必须重算。
+            onTagsChanged?()
+        } catch {
+            presentError("设父标签失败", error)
+        }
+    }
+
+    @objc private func clearParentAction() {
+        guard let services = services() else { return presentNotReady() }
+        let rows = selectedTagRows()
+        guard rows.count == 1, let tag = rows.first?.tag else { return }
+        do {
+            try services.groups.clearParent(tag: tag)
+            refresh()
+            onTagsChanged?()
+        } catch {
+            presentError("取消父标签失败", error)
+        }
+    }
+
     // MARK: - 全库标签维护
 
     @objc private func renameTagAction() {
@@ -427,13 +519,23 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
         guard confirm("删除标签？", detail, actionTitle: "删除") else { return }
         do {
             var affected = 0
+            var promoted: [String] = []
             for name in names {
                 affected += try services.maintenance.delete(tag: name)
                 try stripFromGroups(tag: name)
+                promoted.append(contentsOf: try services.groups.removeFromHierarchy(tag: name))
             }
             refresh()
             onTagsChanged?()
-            notify("已删除 \(names.count) 个标签", "共影响 \(affected) 个素材。")
+            if !promoted.isEmpty {
+                NSLog(
+                    "TagManager 删除标签后上提子标签 \(promoted.count) 个: "
+                        + promoted.joined(separator: "、"))
+            }
+            let promotedNote =
+                promoted.isEmpty
+                ? "" : "子标签已上提一级：\(promoted.joined(separator: "、"))。"
+            notify("已删除 \(names.count) 个标签", "共影响 \(affected) 个素材。" + promotedNote)
         } catch {
             presentError("删除标签失败", error)
         }
@@ -475,7 +577,7 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
         let item = tagRows[row]
         switch tableColumn.identifier.rawValue {
         case "tagName":
-            return cell(tableView, tableColumn, item.tag)
+            return cell(tableView, tableColumn, Self.displayTag(item))
         case "tagCount":
             return cell(tableView, tableColumn, "\(item.count)")
         case "tagGroups":
@@ -495,6 +597,12 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
             tagTable.reloadData()
         }
         updateButtons()
+    }
+
+    /// 层级展示：父在上、子按深度缩进（空格缩进不会随列宽漂移，子行再加一个拐角标记）。
+    private static func displayTag(_ row: TagRow) -> String {
+        let indent = String(repeating: "    ", count: row.depth)
+        return row.depth == 0 ? row.tag : indent + "└ " + row.tag
     }
 
     private func cell(_ table: NSTableView, _ column: NSTableColumn, _ text: String) -> NSView {

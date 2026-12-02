@@ -8,6 +8,8 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
     NSOutlineViewDelegate
 {
     var onSelectSmart: ((SmartViewKind) -> Void)?
+    /// 智能相册点击：只发 id，筛选由主会话查 `SmartAlbumService.album(id:)` 后应用。
+    var onSelectSmartAlbum: ((String) -> Void)?
     var onSelectFolder: ((String) -> Void)?
     var onSelectLibrary: (() -> Void)?
     var onDropItems: (([String], String) -> Void)?
@@ -25,6 +27,8 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
             case smart(SmartViewKind)
             case foldersHeader
             case folder(id: String)
+            case smartAlbumsHeader
+            case smartAlbum(id: String)
         }
 
         let kind: Kind
@@ -43,6 +47,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
     private var folderNodes: [String: NavNode] = [:]
     private var childrenMap: [ObjectIdentifier: [NavNode]] = [:]
     private var expandedFolderIDs: Set<String> = []
+    private var smartAlbumsHeaderNode: NavNode?
     /// 全库口径计数（`SidebarCounts.compute` 一次算出）：行渲染只查表，不逐行过滤。
     private var counts: [String: Int] = [:]
     /// 前进/后退回放时防止「同步选中态」反过来再触发一次视图切换。
@@ -97,8 +102,25 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         for kind in SmartViewKind.allCases {
             if let n = smartNodes[kind] { outline.expandItem(n) }
         }
+        if let header = smartAlbumsHeaderNode { outline.expandItem(header) }
         for id in expandedFolderIDs {
             if let n = folderNodes[id] { outline.expandItem(n) }
+        }
+    }
+
+    /// 相册增删改后刷新分区（库内容没变，走同一刷新路径，展开态照旧保留）。
+    func reloadSmartAlbums() {
+        reload()
+    }
+
+    /// 侧栏直读库文件（服务层损坏即抛错，这里只记日志并留空分区，绝不回写覆盖）。
+    private func loadSmartAlbums() -> [SmartAlbum] {
+        guard let store = env.store else { return [] }
+        do {
+            return try SmartAlbumService(store: store).list()
+        } catch {
+            NSLog("sidebar: smart albums load failed: \(error)")
+            return []
         }
     }
 
@@ -153,6 +175,16 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         }
         markDepth(rootFolders, depth: 0)
         childrenMap[ObjectIdentifier(header)] = rootFolders
+
+        let albumsHeader = NavNode(kind: .smartAlbumsHeader, title: "智能相册")
+        smartAlbumsHeaderNode = albumsHeader
+        roots.append(albumsHeader)
+        let albumNodes = loadSmartAlbums().map { album -> NavNode in
+            let node = NavNode(kind: .smartAlbum(id: album.id), title: album.name)
+            node.depth = 1
+            return node
+        }
+        childrenMap[ObjectIdentifier(albumsHeader)] = albumNodes
     }
 
     // MARK: - Data source
@@ -172,11 +204,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         switch node.kind {
         case .library:
             return true
-        case .foldersHeader:
+        case .foldersHeader, .smartAlbumsHeader:
             return !(childrenMap[ObjectIdentifier(node)] ?? []).isEmpty
         case .folder:
             return !(childrenMap[ObjectIdentifier(node)] ?? []).isEmpty
-        case .smart:
+        case .smart, .smartAlbum:
             return false
         }
     }
@@ -222,8 +254,9 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         switch node.kind {
         case .library: prefix = "▸ "
         case .smart: prefix = "◈ "
-        case .foldersHeader: prefix = "▾ "
+        case .foldersHeader, .smartAlbumsHeader: prefix = "▾ "
         case .folder: prefix = "▸ "
+        case .smartAlbum: prefix = "◇ "
         }
         cell.textField?.stringValue = prefix + node.title
         cell.textField?.font = .systemFont(ofSize: 13)
@@ -250,7 +283,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
             return counts[kind.countsKey]
         case .folder(let id):
             return counts[id]
-        case .library, .foldersHeader:
+        case .library, .foldersHeader, .smartAlbumsHeader, .smartAlbum:
             return nil
         }
     }
@@ -267,7 +300,9 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
             onSelectSmart?(kind)
         case .folder(let id):
             onSelectFolder?(id)
-        case .foldersHeader:
+        case .smartAlbum(let id):
+            onSelectSmartAlbum?(id)
+        case .foldersHeader, .smartAlbumsHeader:
             break
         }
     }

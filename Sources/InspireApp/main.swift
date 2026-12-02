@@ -163,6 +163,12 @@ itemMenu.addItem(
     withTitle: "查找重复…", action: #selector(MainViewController.showDuplicates(_:)),
     keyEquivalent: "")
 itemMenu.addItem(
+    withTitle: "导出 XMP", action: #selector(MainViewController.exportXMPAction(_:)),
+    keyEquivalent: "")
+itemMenu.addItem(
+    withTitle: "从 XMP 导入…", action: #selector(MainViewController.importXMPAction(_:)),
+    keyEquivalent: "")
+itemMenu.addItem(
     withTitle: "快速分类到文件夹…", action: #selector(MainViewController.quickClassify(_:)),
     keyEquivalent: "f")
 for star in 0...5 {

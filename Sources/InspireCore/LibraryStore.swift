@@ -187,6 +187,8 @@ public final class LibraryStore {
     /// info 目录内非原件的派生/元数据文件（原件判定的唯一口径）。
     public static func isAuxiliaryFile(_ name: String) -> Bool {
         name == metaFileName || name == "inspire.json" || name.hasSuffix("_thumbnail.png")
+            // 导出 XMP sidecar 与原件同目录同名，它不是原件（否则 originalFileURL 会认错）。
+            || name.lowercased().hasSuffix(".xmp")
     }
 
     /// 源文件名与库内派生文件冲突的保留名（导入时须改写落盘）。
