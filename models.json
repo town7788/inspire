@@ -1,0 +1,52 @@
+{
+  "models": [
+    {
+      "id": "wd-convnext-tagger-v3",
+      "repo": "SmilingWolf/wd-convnext-tagger-v3",
+      "revision": "d39e46de298d27340111b64965e20b8185c407e6",
+      "license": "Apache-2.0",
+      "task": "tagging",
+      "files": [
+        {
+          "path": "model.onnx",
+          "sha256": "1b8a7abf13d9b8368267df47501d523789c4aeae66b2296ad98483239dfa32eb",
+          "size": 394990732
+        },
+        {
+          "path": "selected_tags.csv",
+          "sha256": "298633d94d0031d2081c0893f29c82eab7f0df00b08483ba8f29d1e979441217",
+          "size": 308468
+        }
+      ]
+    },
+    {
+      "id": "pp-ocrv6-det-small",
+      "repo": "PaddlePaddle/PP-OCRv6_small_det_onnx",
+      "revision": "28fe5895c24fd108c19eb3e8479f4ab385fbfc62",
+      "license": "Apache-2.0",
+      "task": "ocr-det",
+      "files": [
+        {
+          "path": "inference.onnx",
+          "sha256": "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e",
+          "size": 9880512
+        }
+      ]
+    },
+    {
+      "id": "pp-ocrv6-rec-small",
+      "repo": "PaddlePaddle/PP-OCRv6_small_rec_onnx",
+      "revision": "b8f84f0b80c529de40b4fbb3544b84fa7233a513",
+      "license": "Apache-2.0",
+      "task": "ocr-rec",
+      "files": [
+        {
+          "path": "inference.onnx",
+          "sha256": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+          "size": 21159378
+        }
+      ]
+    }
+  ],
+  "note": "清单门禁：仅收 research/model-license-audit.md 审计通过（✅）的模型。已排除：OpenAI CLIP（权重许可不明）、MobileCLIP/InsightFace/AdobeVFR（非商用）。OCR 条目改用审计列出的官方 HF 替代源 PaddlePaddle/PP-OCRv6_*_onnx（RapidAI/RapidOCR 在 HF 上不存在，原条目 404）；sha256/size 于 2026-11-29 经 hf-mirror.com 实际下载钉版。第二批（laion-clip 自导出、storia-font、swinv2 大件）钉版后追加。selected_tags.csv sha256 经 hf-mirror.com 实测钉版。字典类文件（OCR dict）按审计 R4 需改取 PaddleOCR 仓库，暂不入清单。"
+}

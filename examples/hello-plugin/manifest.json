@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "com.inspire.hello",
+  "name": "Hello 选中素材",
+  "version": "1.0.0",
+  "description": "验收用最小插件：显示当前选中素材的名称、尺寸与标签。",
+  "author": "Inspire QA",
+  "entry": "index.html",
+  "type": "window",
+  "permissions": ["library.read"]
+}

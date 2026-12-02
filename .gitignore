@@ -1,0 +1,15 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+
+# 开发过程截图（含用户真实素材画面），不入库
+tasks/**/shots/
+tasks/**/evidence/
+tasks/**/*.png
+# 第三方界面截图（版权/商标原因不进公开库）
+research/third-party-ui-shots/
+research/**/*.png

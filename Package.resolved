@@ -1,0 +1,15 @@
+{
+  "originHash" : "6e9dbab33e763e77bdc3352e9b058e06dc4c2a48019338475ff8c725611cfc54",
+  "pins" : [
+    {
+      "identity" : "onnxruntime-spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sseen/onnxruntime-spm",
+      "state" : {
+        "revision" : "41756809cd2befb61498c17374906547a5c00175",
+        "version" : "1.24.2"
+      }
+    }
+  ],
+  "version" : 3
+}
