@@ -40,10 +40,17 @@ public protocol OnnxInferring: Sendable {
     func run(input: [Float], shape: [Int]) throws -> [Float]
 }
 
+/// 形状感知推理：embedding 的维度必须取自输出形状（模型换代改维度时不得静默截断），
+/// 而 `OnnxInferring.run` 只给展平值，故单列一条入口。
+public protocol OnnxShapedInferring: Sendable {
+    /// 返回展平输出及其真实形状（视觉塔通常为 `[1, dim]`）。
+    func runShaped(input: [Float], shape: [Int]) throws -> (values: [Float], shape: [Int])
+}
+
 /// ONNX 会话封装：EP 优先级 CoreML → CPU（S2.3）。
 /// `INSPIRE_ONNX_DISABLED`（依赖拉取/编译不过时的降级开关）下为 stub，
 /// init/run 均抛 `runtimeUnavailable`，管线语义回落 API。
-public struct OnnxSession: OnnxInferring {
+public struct OnnxSession: OnnxInferring, OnnxShapedInferring {
     public enum ExecutionProvider: String, Sendable {
         case coreML = "CoreML"
         case cpu = "CPU"
@@ -109,6 +116,12 @@ public struct OnnxSession: OnnxInferring {
     }
 
     public func run(input: [Float], shape: [Int]) throws -> [Float] {
+        try runShaped(input: input, shape: shape).values
+    }
+
+    public func runShaped(input: [Float], shape: [Int]) throws
+        -> (values: [Float], shape: [Int])
+    {
         guard !shape.isEmpty, shape.reduce(1, *) == input.count else {
             throw OnnxRuntimeError.invalidInput(
                 "shape \(shape) does not match \(input.count) floats")
@@ -146,10 +159,12 @@ public struct OnnxSession: OnnxInferring {
                 throw OnnxRuntimeError.inferenceFailed(
                     "non-float32 output element type \(info.elementType.rawValue)")
             }
+            let outputShape = info.shape.map { $0.intValue }
             let outData = Data(referencing: try first.tensorData())
-            return outData.withUnsafeBytes { raw in
+            let values = outData.withUnsafeBytes { raw in
                 raw.bindMemory(to: Float.self).map { $0 }
             }
+            return (values, outputShape)
         } catch let error as OnnxRuntimeError {
             throw error
         } catch {
@@ -167,6 +182,12 @@ public struct OnnxSession: OnnxInferring {
     }
 
     public func run(input: [Float], shape: [Int]) throws -> [Float] {
+        try runShaped(input: input, shape: shape).values
+    }
+
+    public func runShaped(input: [Float], shape: [Int]) throws
+        -> (values: [Float], shape: [Int])
+    {
         throw OnnxRuntimeError.runtimeUnavailable(
             "compiled without ONNX runtime (INSPIRE_ONNX_DISABLED)")
     }

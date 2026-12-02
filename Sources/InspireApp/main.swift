@@ -169,6 +169,9 @@ itemMenu.addItem(
     withTitle: "从 XMP 导入…", action: #selector(MainViewController.importXMPAction(_:)),
     keyEquivalent: "")
 itemMenu.addItem(
+    withTitle: "找相似（视觉）…", action: #selector(MainViewController.findSimilarAction(_:)),
+    keyEquivalent: "")
+itemMenu.addItem(
     withTitle: "快速分类到文件夹…", action: #selector(MainViewController.quickClassify(_:)),
     keyEquivalent: "f")
 for star in 0...5 {

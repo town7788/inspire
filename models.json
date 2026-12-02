@@ -46,7 +46,21 @@
           "size": 21159378
         }
       ]
+    },
+    {
+      "id": "siglip2-vision-b16-224",
+      "repo": "onnx-community/siglip2-base-patch16-224-ONNX",
+      "revision": "ba1f3b0843f24bc5417d38e19c37b287d719b2f4",
+      "license": "Apache-2.0",
+      "task": "embedding",
+      "files": [
+        {
+          "path": "onnx/vision_model.onnx",
+          "sha256": "c0573e3f4140c3a7c4e9cc5912bd6b26a033b46a6a8e8af26cbea262b163bcad",
+          "size": 371807752
+        }
+      ]
     }
   ],
-  "note": "清单门禁：仅收 research/model-license-audit.md 审计通过（✅）的模型。已排除：OpenAI CLIP（权重许可不明）、MobileCLIP/InsightFace/AdobeVFR（非商用）。OCR 条目改用审计列出的官方 HF 替代源 PaddlePaddle/PP-OCRv6_*_onnx（RapidAI/RapidOCR 在 HF 上不存在，原条目 404）；sha256/size 于 2026-11-29 经 hf-mirror.com 实际下载钉版。第二批（laion-clip 自导出、storia-font、swinv2 大件）钉版后追加。selected_tags.csv sha256 经 hf-mirror.com 实测钉版。字典类文件（OCR dict）按审计 R4 需改取 PaddleOCR 仓库，暂不入清单。"
+  "note": "清单门禁：仅收 research/model-license-audit.md 审计通过（✅）的模型。已排除：OpenAI CLIP（权重许可不明）、MobileCLIP/InsightFace/AdobeVFR（非商用）。OCR 条目改用审计列出的官方 HF 替代源 PaddlePaddle/PP-OCRv6_*_onnx（RapidAI/RapidOCR 在 HF 上不存在，原条目 404）；sha256/size 于 2026-11-29 经 hf-mirror.com 实际下载钉版。第二批（laion-clip 自导出、storia-font、swinv2 大件）钉版后追加。selected_tags.csv sha256 经 hf-mirror.com 实测钉版。字典类文件（OCR dict）按审计 R4 需改取 PaddleOCR 仓库，暂不入清单。 | 新增 embedding：SigLIP2 base vision tower（onnx-community 导出，底层 google/siglip2-base-patch16-224 为 Apache-2.0；导出仓库未声明 license，再分发需附 Apache-2.0 声明）"
 }

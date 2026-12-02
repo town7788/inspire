@@ -210,10 +210,10 @@ struct ModelBundleManagerTests {
         let data = try Data(contentsOf: repoRoot.appendingPathComponent("models.json"))
         let manifest = try ModelManifest.parse(data)
         try ModelManifestValidator.validate(manifest)
-        expectEqual(manifest.models.count, 3, "audit-approved entries")
+        expectEqual(manifest.models.count, 4, "audit-approved entries")
         expectEqual(
             manifest.models.map(\.id).sorted(),
-            ["pp-ocrv6-det-small", "pp-ocrv6-rec-small", "wd-convnext-tagger-v3"])
+            ["pp-ocrv6-det-small", "pp-ocrv6-rec-small", "siglip2-vision-b16-224", "wd-convnext-tagger-v3"])
         for model in manifest.models {
             expect(!model.license.isEmpty, "\(model.id) carries SPDX license")
             expect(!model.files.isEmpty, "\(model.id) pins at least one file")

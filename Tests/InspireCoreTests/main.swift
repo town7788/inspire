@@ -1256,6 +1256,37 @@ let tests: [RegisteredTest] = [
     RegisteredTest("SmartAlbumTests.testAlbumMissingFilterFieldLoadsEmptyFilter") {
         try SmartAlbumTests().testAlbumMissingFilterFieldLoadsEmptyFilter()
     },
+    // SemanticIndexTests（v0.3.0 S4.1 以图搜图）
+    RegisteredTest("SemanticIndexTests.testEmbedNormalizesVectorToUnitLength") {
+        try SemanticIndexTests().testEmbedNormalizesVectorToUnitLength()
+    },
+    RegisteredTest("SemanticIndexTests.testEmbedThrowsNotInstalledWithoutModelFile") {
+        try SemanticIndexTests().testEmbedThrowsNotInstalledWithoutModelFile()
+    },
+    RegisteredTest("SemanticIndexTests.testUpsertEmbeddingReadsBackSameVector") {
+        try SemanticIndexTests().testUpsertEmbeddingReadsBackSameVector()
+    },
+    RegisteredTest("SemanticIndexTests.testMissingEmbeddingIDsSkipsIndexedAndDedupes") {
+        try SemanticIndexTests().testMissingEmbeddingIDsSkipsIndexedAndDedupes()
+    },
+    RegisteredTest("SemanticIndexTests.testIndexMissingWritesOnlyMissingVectors") {
+        try await SemanticIndexTests().testIndexMissingWritesOnlyMissingVectors()
+    },
+    RegisteredTest("SemanticIndexTests.testIndexMissingCountsItemFailureWithoutAbortingBatch") {
+        try await SemanticIndexTests().testIndexMissingCountsItemFailureWithoutAbortingBatch()
+    },
+    RegisteredTest("SemanticIndexTests.testSimilarExcludesSelfAndSortsByScoreDescending") {
+        try SemanticIndexTests().testSimilarExcludesSelfAndSortsByScoreDescending()
+    },
+    RegisteredTest("SemanticIndexTests.testSimilarAppliesThreshold") {
+        try SemanticIndexTests().testSimilarAppliesThreshold()
+    },
+    RegisteredTest("SemanticIndexTests.testSimilarSkipsMismatchedDimensionVectors") {
+        try SemanticIndexTests().testSimilarSkipsMismatchedDimensionVectors()
+    },
+    RegisteredTest("SemanticIndexTests.testSimilarReportsNotIndexedTarget") {
+        try SemanticIndexTests().testSimilarReportsNotIndexedTarget()
+    },
 ]
 
 exit(TestRunner.run(tests))

@@ -16,7 +16,9 @@ public struct IndexedItem: Equatable, Sendable {
 
 /// 库索引缓存（`<library>/inspire/index.sqlite`）：可删可重建，不是事实源。
 /// 全部 SQL 走 prepared statement 参数绑定（AGENTS.md 红线 2）。
-public final class IndexStore {
+/// `@unchecked Sendable`：写路径由 StoreWriteGate 串行化，读路径的 SQLite 句柄只在
+/// 单一调用域内顺序使用（索引任务单线程逐张处理）。跨线程并发读写仍由调用方负责。
+public final class IndexStore: @unchecked Sendable {
     private var db: OpaquePointer?
 
     public init(path: URL) throws {
@@ -69,6 +71,14 @@ public final class IndexStore {
             """)
         try exec(
             "CREATE INDEX IF NOT EXISTS idx_item_folders_folder ON item_folders(folder_id);")
+        // 视觉 embedding（S4.1）：派生缓存，vector 为 Float32 小端 BLOB。
+        try exec("""
+            CREATE TABLE IF NOT EXISTS embeddings (
+                item_id TEXT PRIMARY KEY,
+                dim INTEGER NOT NULL,
+                vector BLOB NOT NULL
+            );
+            """)
     }
 
     deinit {
@@ -126,6 +136,9 @@ public final class IndexStore {
         try exec("DELETE FROM items_fts WHERE id = ?", [.text(id)])
         try exec("DELETE FROM item_tags WHERE item_id = ?", [.text(id)])
         try exec("DELETE FROM item_folders WHERE item_id = ?", [.text(id)])
+        // 向量无外键：素材删了行还留着会被相似查询当候选，故随删；rebuild 不清它，
+        // 因为重算 embedding 是数百毫秒级的模型推理。
+        try exec("DELETE FROM embeddings WHERE item_id = ?", [.text(id)])
     }
 
     /// 全量重建：扫库内 JSON 重写索引。
@@ -317,11 +330,112 @@ public final class IndexStore {
         return out
     }
 
+    // MARK: - 视觉 embedding（S4.1，索引缓存；可 rebuild 但重算代价高）
+
+    /// 写入/覆盖单条向量。空向量拒绝写入（相似度对它无意义，且会被当已索引）。
+    public func upsertEmbedding(id: String, vector: [Float]) throws {
+        guard !vector.isEmpty else {
+            throw LibraryError.corrupt("empty embedding for \(id)")
+        }
+        try exec(
+            """
+            INSERT INTO embeddings (item_id, dim, vector) VALUES (?, ?, ?)
+            ON CONFLICT(item_id) DO UPDATE SET dim = excluded.dim, vector = excluded.vector
+            """,
+            [.text(id), .int(Int64(vector.count)), .blob(Self.encodeVector(vector))])
+    }
+
+    /// 单条向量；无此行返回 nil（与「维度不符的旧模型向量」都算待补算）。
+    public func embedding(id: String) throws -> [Float]? {
+        let stmt = try prepare(
+            "SELECT dim, vector FROM embeddings WHERE item_id = ?", [.text(id)])
+        defer { sqlite3_finalize(stmt) }
+        switch sqlite3_step(stmt) {
+        case SQLITE_ROW:
+            return try Self.decodeVector(statement: stmt, dimColumn: 0, blobColumn: 1)
+        case SQLITE_DONE:
+            return nil
+        default:
+            throw LibraryError.corrupt("step failed: \(lastError())")
+        }
+    }
+
+    /// 全部向量（相似度打分在内存里做：5 万条 × 768 维约 150MB，够用且免拼 SQL）。
+    public func allEmbeddings() throws -> [(id: String, dim: Int, vector: [Float])] {
+        let stmt = try prepare("SELECT item_id, dim, vector FROM embeddings", [])
+        defer { sqlite3_finalize(stmt) }
+        var out: [(id: String, dim: Int, vector: [Float])] = []
+        while true {
+            let rc = sqlite3_step(stmt)
+            if rc == SQLITE_ROW {
+                guard let c = sqlite3_column_text(stmt, 0) else {
+                    throw LibraryError.corrupt("embeddings row without item_id")
+                }
+                let vector = try Self.decodeVector(
+                    statement: stmt, dimColumn: 1, blobColumn: 2)
+                out.append((id: String(cString: c), dim: vector.count, vector: vector))
+            } else if rc == SQLITE_DONE {
+                break
+            } else {
+                throw LibraryError.corrupt("step failed: \(lastError())")
+            }
+        }
+        return out
+    }
+
+    public func deleteEmbedding(id: String) throws {
+        try exec("DELETE FROM embeddings WHERE item_id = ?", [.text(id)])
+    }
+
+    /// 缺向量的候选 ID（保持入参顺序并去重）。存在性按行判断，
+    /// 维度校验留给 `SemanticIndex`（模型换代后旧向量要重算而非当已索引）。
+    public func missingEmbeddingIDs(candidateIDs: [String]) throws -> [String] {
+        guard !candidateIDs.isEmpty else { return [] }
+        let present = Set(try queryIDs("SELECT item_id FROM embeddings"))
+        var seen = Set<String>()
+        return candidateIDs.filter { !present.contains($0) && seen.insert($0).inserted }
+    }
+
+    /// Float32 小端 BLOB：按位拼装，避开内存对齐与端序假设。
+    private static func encodeVector(_ vector: [Float]) -> Data {
+        var data = Data(capacity: vector.count * MemoryLayout<Float>.size)
+        for value in vector {
+            var bits = value.bitPattern.littleEndian
+            withUnsafeBytes(of: &bits) { raw in
+                data.append(contentsOf: raw.bindMemory(to: UInt8.self))
+            }
+        }
+        return data
+    }
+
+    /// BLOB → [Float]：dim 与字节数不自洽即视为索引损坏（rebuild 可重建）。
+    private static func decodeVector(
+        statement: OpaquePointer, dimColumn: Int32, blobColumn: Int32
+    ) throws -> [Float] {
+        let dim = Int(sqlite3_column_int64(statement, dimColumn))
+        let byteCount = Int(sqlite3_column_bytes(statement, blobColumn))
+        guard dim > 0, byteCount == dim * MemoryLayout<Float>.size,
+            let base = sqlite3_column_blob(statement, blobColumn)
+        else {
+            throw LibraryError.corrupt("embedding blob \(byteCount)B vs dim \(dim)")
+        }
+        let raw = UnsafeRawBufferPointer(start: base, count: byteCount)
+        var out = [Float](repeating: 0, count: dim)
+        for i in 0..<dim {
+            let bits =
+                UInt32(raw[i * 4]) | UInt32(raw[i * 4 + 1]) << 8
+                | UInt32(raw[i * 4 + 2]) << 16 | UInt32(raw[i * 4 + 3]) << 24
+            out[i] = Float(bitPattern: bits)
+        }
+        return out
+    }
+
     // MARK: - SQLite helpers
 
     private enum Bind {
         case text(String)
         case int(Int64)
+        case blob(Data)
         case null
     }
 
@@ -347,6 +461,9 @@ public final class IndexStore {
             }
         }
     }
+
+    /// SQLITE_TRANSIENT：SQLite 复制绑定数据，语句执行后调用方的缓冲无需保活。
+    private static let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     /// LIKE 模式转义（配合 SQL 中 `ESCAPE '\'`）：输入里的 %/_/\ 按字面匹配。
     private static func escapeLike(_ s: String) -> String {
@@ -399,9 +516,15 @@ public final class IndexStore {
             let idx = Int32(i + 1)
             switch bind {
             case .text(let s):
-                sqlite3_bind_text(stmt, idx, s, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                sqlite3_bind_text(stmt, idx, s, -1, Self.sqliteTransient)
             case .int(let v):
                 sqlite3_bind_int64(stmt, idx, v)
+            case .blob(let data):
+                data.withUnsafeBytes { raw in
+                    guard let base = raw.baseAddress else { return }
+                    sqlite3_bind_blob(
+                        stmt, idx, base, Int32(raw.count), Self.sqliteTransient)
+                }
             case .null:
                 sqlite3_bind_null(stmt, idx)
             }

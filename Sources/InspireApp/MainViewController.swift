@@ -68,6 +68,8 @@ final class MainViewController: NSViewController {
     private var tagManager: TagManagerWindowController?
     private var duplicateWindow: DuplicateWindowController?
     private var formatPluginHost: PluginFormatHost?
+    /// 视觉索引进行中：防重入。
+    private var visionIndexRunning = false
     private var collectPanel: CollectPanelController?
     /// 导入进行中：防重入 + 状态栏 n/N。
     private var isImporting = false
@@ -2029,6 +2031,87 @@ final class MainViewController: NSViewController {
             statusLabel.stringValue = "已保存智能相册「\(name)」"
         } catch {
             presentOrganizeFailure("保存智能相册", error)
+        }
+    }
+
+    // MARK: - 视觉相似（v0.3.0 S4.1）
+
+    @objc func findSimilarAction(_ sender: Any?) {
+        guard !visionIndexRunning else {
+            statusLabel.stringValue = "视觉索引进行中，请稍候"
+            return
+        }
+        guard let target = selectedIDs().first ?? content.currentSelection() else {
+            statusLabel.stringValue = "先选中一张素材"
+            return
+        }
+        guard let store = env.store, let index = env.index else {
+            statusLabel.stringValue = "未打开库，无法找相似"
+            return
+        }
+        guard let manager = env.ensureModelManager() else {
+            statusLabel.stringValue = "模型清单缺失，无法找相似"
+            return
+        }
+        let modelID = VisionEmbedder.defaultModelID
+        var isReady = false
+        do {
+            if case .ok = try manager.verify(modelID: modelID) { isReady = true }
+        } catch {
+            NSLog("vision model verify failed: \(error)")
+        }
+        guard isReady else {
+            promptVisionModelSetup()
+            return
+        }
+        let installDir = manager.installationDirectory(for: modelID)
+        let embedder = VisionEmbedder(
+            modelURL: installDir.appendingPathComponent(VisionEmbedder.modelFileName))
+        let candidates = env.items.filter { !$0.isDeleted }.map(\.id)
+
+        visionIndexRunning = true
+        statusLabel.stringValue = "视觉索引：准备中…"
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                _ = try await SemanticIndex.indexMissing(
+                    ids: candidates, store: store, index: index, embedder: embedder,
+                    onProgress: { progress in
+                        Task { @MainActor in
+                            self.statusLabel.stringValue =
+                                "视觉索引 \(progress.doneCount)/\(progress.totalCount)"
+                                + "（失败 \(progress.failedCount)）"
+                        }
+                    })
+                let matches = try SemanticIndex.similar(
+                    to: target, store: store, index: index, limit: 60)
+                self.visionIndexRunning = false
+                self.activeFilterIDs = matches.map(\.id)
+                self.activeSearchIDs = nil
+                self.activeColorIDs = nil
+                self.activeFolderID = nil
+                self.activeSmart = .all
+                self.refreshContent()
+                let top = matches.first.map { String(format: "%.2f", $0.score) } ?? "—"
+                self.statusLabel.stringValue = "视觉相似 → \(matches.count) 项（最高 \(top)）"
+            } catch {
+                self.visionIndexRunning = false
+                self.statusLabel.stringValue = "视觉相似失败: \(error)"
+                NSLog("find similar failed: \(error)")
+            }
+        }
+    }
+
+    private func promptVisionModelSetup() {
+        let alert = NSAlert()
+        alert.messageText = "视觉模型未安装"
+        alert.informativeText =
+            "以图搜图需要下载视觉模型（约 371MB，Apache-2.0）。"
+            + "在「AI 设置」里下载后即可使用。"
+        alert.addButton(withTitle: "打开 AI 设置")
+        alert.addButton(withTitle: "取消")
+        if alert.runModal() == .alertFirstButtonReturn {
+            showAISettings(nil)
         }
     }
 

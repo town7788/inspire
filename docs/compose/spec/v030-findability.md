@@ -1,6 +1,6 @@
 # v0.3.0：找得到（层级标签 · XMP 互操作 · 智能相册 · 语义检索）
 
-> 状态：部分交付（S1/S2/S3 已完成；S4 语义检索因模型链受限移到 v0.3.1）｜ 前置：v0.2.2 ｜ 目标：v0.3.0
+> 状态：S1/S2/S3 已交付；S4.1 以图搜图已实现（Core+入口，模型未下载未跑真推理）；文搜图待 tokenizer｜ 前置：v0.2.2 ｜ 目标：v0.3.0
 > 竞品依据见 `docs/competitive-analysis.md`。
 
 ## S1 层级标签
@@ -29,7 +29,7 @@
 
 ## S4 语义检索（分两步）
 
-**约束**：可再分发的双编码器 ONNX 不可得——`onnx-community/siglip-*`（Apache-2.0）只有视觉编码器；`Xenova/chinese-clip-*` 同样只有视觉编码器且未声明许可；官方中文 CLIP 权重（Apache-2.0）无 ONNX 产物；本机无 transformers/onnx，自导出需装依赖并下 600MB 权重。
+**模型结论（2026-12-03 复查）**：找到 `onnx-community/siglip2-base-patch16-224-ONNX`——底层 `google/siglip2-base-patch16-224` 为 **Apache-2.0**，双编码器齐全（`vision_model.onnx` 355MB + `text_model.onnx` 1077MB / fp16 539MB）+ 多语言 tokenizer。视觉塔已入 `models.json`（`siglip2-vision-b16-224`，sha256 钉版）。
 
 - **S4.1（本版交付）以图搜图**：用视觉编码器（SigLIP base, Apache-2.0）为每个素材算图像 embedding，存索引，按余弦相似度返回相似素材。
   - 索引：`index.sqlite` 新表 `embeddings(item_id TEXT PRIMARY KEY, dim INT, vector BLOB)`，可重建。
@@ -41,7 +41,7 @@
 - [x] 层级标签：设父子后可搜到子标签素材；环检测生效；旧数据不变（10 条测试）
 - [x] XMP：导出后 xmllint 解析通过、标签写入、原件识别不受影响；导入只并集不覆盖（10 条测试 + 实机）
 - [x] 智能相册：保存/重命名/删除/持久化（6 条测试）；侧栏分区已实机确认
-- [ ] 以图搜图：**移到 v0.3.1**（模型链受限，见 S4 约束）
+- [x] 以图搜图：Core（VisionEmbedder + embeddings 表 + SemanticIndex）与菜单入口完成，10 条测试；**真推理待下载 371MB 模型后验证**
 - [x] `swift run TestMain` 393 条全绿；`swift build` 零 warning
 
 ## S6 任务
@@ -49,5 +49,5 @@
 - [x] T2 层级标签
 - [x] T3 XMP 互操作
 - [x] T4 智能相册
-- [ ] T5 视觉相似搜索（S4.1，移 v0.3.1）
+- [x] T5 视觉相似搜索（S4.1，Core+入口）
 - [x] T6 接线与验收（三项）

@@ -23,7 +23,9 @@ public enum LibraryError: Error, Equatable, CustomStringConvertible {
 
 /// 库存储：`*.library` 文件夹包（通用素材库目录格式的超集）。
 /// 事实源 = 文件系统上的 JSON；索引只是可重建缓存。
-public final class LibraryStore {
+/// `@unchecked Sendable`：写路径由 StoreWriteGate 串行化，读路径的句柄只在单一调用域内
+/// 顺序使用（如视觉索引任务单线程逐张处理）。跨线程并发读写仍由调用方负责。
+public final class LibraryStore: @unchecked Sendable {
     public let rootURL: URL
     public let imagesURL: URL
 
