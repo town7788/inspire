@@ -1,7 +1,7 @@
 # Inspire 项目进度与工程经验
 
 > 开源 macOS 原生设计师图片灵感库。Swift 6 / AppKit / SwiftPM，macOS 14+ Apple Silicon。
-> 最后更新：2026-12-02 · 分支 main
+> 最后更新：2026-12-02 · 分支 release（跟踪 origin/main）
 
 ## 一、项目定位
 
@@ -72,6 +72,24 @@
 - 插件仅支持从文件 / 直链 URL 安装，不抓取第三方市场页面。
 - 以图片为主；视频、音频仅基础预览；RAW/PSD/3D 等需 Format 型插件扩展。
 - 单库；无云同步。
+
+## 七之二、发布状态（2026-12-02）
+
+| 项 | 值 |
+|---|---|
+| 仓库 | https://github.com/town7788/inspire（public） |
+| 提交 | `bef6d1f` 单提交起点（旧历史与旧分支保留本地，未推送） |
+| 发行 | Release `v0.2.0`，资产 `Inspire-0.2.0-unsigned.dmg`（约 12MB，未签名） |
+| 许可 | Apache-2.0（LICENSE 已随仓库） |
+| 已知待补 | 仓库 Topics 为空（可选）；正式签名与公证待开发者账号；演示截图未附图 |
+
+发布流程（可复用）：
+
+```bash
+bash scripts/make-app.sh            # 含 ONNX 构建 + 本地自签
+bash scripts/make-dmg.sh            # 产出 build/Inspire-<ver>-unsigned.dmg
+gh release create v<ver> build/Inspire-<ver>-unsigned.dmg --title "..." --notes "..."
+```
 
 ## 八、常用命令
 
