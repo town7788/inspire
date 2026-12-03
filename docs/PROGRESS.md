@@ -73,6 +73,18 @@
 - 以图片为主；视频、音频仅基础预览；RAW/PSD/3D 等需 Format 型插件扩展。
 - 单库；无云同步。
 
+## 七之三、v0.3.0 后续（2026-12-03）
+
+| 项 | 状态 |
+|---|---|
+| 竞品横评 | `docs/competitive-analysis.md`（Lap / TagStudio / Hydrus，功能矩阵 + v0.3.x 路线） |
+| 层级标签 / XMP / 智能相册 | 已交付（`8af0148`） |
+| 以图搜图（视觉） | Core + 入口已交付（`edd8a18`）；**真推理待下载 371MB 视觉模型** |
+| 文搜图 | 未做。模型已确定（SigLIP2，Apache-2.0，text 塔 539MB fp16）；缺 Swift 端 tokenizer 实现 |
+| 自导出中文 CLIP | 大概率不需要（SigLIP2 现成双编码器且多语言） |
+
+语义模型：`siglip2-vision-b16-224`（`onnx-community/siglip2-base-patch16-224-ONNX`，底层 Apache-2.0，sha256 已钉版）。
+
 ## 七之二、发布状态（2026-12-02）
 
 | 项 | 值 |
