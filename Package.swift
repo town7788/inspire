@@ -24,6 +24,9 @@ if onnxEnabled {
 
 let package = Package(
     name: "Inspire",
+    // SwiftPM 发现 InspireApp 下的 .lproj 后会要求声明开发语言；
+    // 实际加载走 Bundle.main（打包脚本把 .lproj 复制进 Contents/Resources）。
+    defaultLocalization: "zh-Hans",
     platforms: [.macOS(.v14)],
     dependencies: packageDependencies,
     targets: [

@@ -147,7 +147,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         childrenMap = [:]
         expandedFolderIDs.formIntersection(Set(env.folders.map(\.id)))
 
-        let library = NavNode(kind: .library, title: "资源库")
+        let library = NavNode(kind: .library, title: L10n.t("资源库"))
         roots = [library]
 
         smartNodes = [:]
@@ -160,7 +160,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
             }
         }
 
-        let header = NavNode(kind: .foldersHeader, title: "文件夹")
+        let header = NavNode(kind: .foldersHeader, title: L10n.t("文件夹"))
         roots.append(header)
 
         for f in env.folders {
@@ -193,7 +193,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         markDepth(rootFolders, depth: 0)
         childrenMap[ObjectIdentifier(header)] = rootFolders
 
-        let albumsHeader = NavNode(kind: .smartAlbumsHeader, title: "智能相册")
+        let albumsHeader = NavNode(kind: .smartAlbumsHeader, title: L10n.t("智能相册"))
         smartAlbumsHeaderNode = albumsHeader
         roots.append(albumsHeader)
         let albumNodes = loadSmartAlbums().map { album -> NavNode in
@@ -203,7 +203,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         }
         childrenMap[ObjectIdentifier(albumsHeader)] = albumNodes
 
-        let tagsHeader = NavNode(kind: .tagsHeader, title: "标签")
+        let tagsHeader = NavNode(kind: .tagsHeader, title: L10n.t("标签"))
         tagsHeaderNode = tagsHeader
         roots.append(tagsHeader)
         let tagNodes = SidebarCounts.tagCounts(items: env.items)

@@ -81,6 +81,12 @@ public final class SettingsStore: @unchecked Sendable {
         set { defaults.set(newValue, forKey: prefix + "bwPreviewEnabled") }
     }
 
+    /// 界面语言：空串 = 跟随系统。切换后需重启（全量界面重建成本高，先不热切）。
+    public var interfaceLanguage: String {
+        get { defaults.string(forKey: prefix + "interfaceLanguage") ?? "" }
+        set { defaults.set(newValue, forKey: prefix + "interfaceLanguage") }
+    }
+
     /// 三栏宽度。键名带 v2：历史上有过一次「堆叠态」存档把布局带毒，
     /// 旧键一律不读；读出来还要夹进合法区间，防止外部改坏的存档撑爆窗口。
     public var paneWidths: PaneWidths {

@@ -45,6 +45,9 @@ final class PreferencesWindowController: NSWindowController {
     // 高级
     private let statusLabel = NSTextField(labelWithString: "")
 
+    // 通用 · 界面语言
+    private let languagePopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+
     init(env: AppEnvironment) {
         self.env = env
         let window = NSWindow(
@@ -52,17 +55,17 @@ final class PreferencesWindowController: NSWindowController {
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false)
-        window.title = "设置"
+        window.title = L10n.t("设置")
         window.isRestorable = false
         super.init(window: window)
         tabs.tabStyle = .toolbar
-        tabs.addTabViewItem(item(title: "通用", symbol: "gearshape", view: makeGeneralPane()))
-        tabs.addTabViewItem(item(title: "浏览", symbol: "square.grid.2x2", view: makeBrowsePane()))
+        tabs.addTabViewItem(item(title: L10n.t("通用"), symbol: "gearshape", view: makeGeneralPane()))
+        tabs.addTabViewItem(item(title: L10n.t("浏览"), symbol: "square.grid.2x2", view: makeBrowsePane()))
         tabs.addTabViewItem(
-            item(title: "导入与打标", symbol: "tray.and.arrow.down", view: makeImportPane()))
-        tabs.addTabViewItem(item(title: "分栏", symbol: "rectangle.split.3x1", view: makePanePane()))
-        tabs.addTabViewItem(item(title: "插件", symbol: "puzzlepiece", view: makePluginPane()))
-        tabs.addTabViewItem(item(title: "高级", symbol: "wrench.and.screwdriver", view: makeAdvancedPane()))
+            item(title: L10n.t("导入与打标"), symbol: "tray.and.arrow.down", view: makeImportPane()))
+        tabs.addTabViewItem(item(title: L10n.t("分栏"), symbol: "rectangle.split.3x1", view: makePanePane()))
+        tabs.addTabViewItem(item(title: L10n.t("插件"), symbol: "puzzlepiece", view: makePluginPane()))
+        tabs.addTabViewItem(item(title: L10n.t("高级"), symbol: "wrench.and.screwdriver", view: makeAdvancedPane()))
         window.contentViewController = tabs
         loadSettings()
     }
@@ -140,12 +143,15 @@ final class PreferencesWindowController: NSWindowController {
         version.font = .systemFont(ofSize: 13, weight: .medium)
         return pane([
             version,
-            note("本地优先的设计师素材库：原件只读、SHA-256 锚定、索引可重建。"),
-            header("数据"),
-            button("打开仓库主页", #selector(openRepositoryAction(_:))),
-            header("重置"),
-            note("恢复默认只影响界面设置（外观开关、缩略图背景、分栏宽度），不动素材与标签。"),
-            button("恢复默认设置", #selector(resetAllSettingsAction(_:))),
+            note(L10n.t("本地优先的设计师素材库：原件只读、SHA-256 锚定、索引可重建。")),
+            header(L10n.t("界面语言")),
+            labelledRow(L10n.t("语言"), languagePopUp),
+            note(L10n.t("切换后需要重启 Inspire 生效。")),
+            header(L10n.t("数据")),
+            button(L10n.t("打开仓库主页"), #selector(openRepositoryAction(_:))),
+            header(L10n.t("重置")),
+            note(L10n.t("恢复默认只影响界面设置（外观开关、缩略图背景、分栏宽度），不动素材与标签。")),
+            button(L10n.t("恢复默认设置"), #selector(resetAllSettingsAction(_:))),
         ])
     }
 
@@ -161,12 +167,12 @@ final class PreferencesWindowController: NSWindowController {
         backgroundPopUp.target = self
         backgroundPopUp.action = #selector(controlChanged(_:))
         return pane([
-            header("网格"),
+            header(L10n.t("网格")),
             hoverPreviewButton,
             showNameButton,
             showSizeButton,
-            labelledRow("缩略图背景", backgroundPopUp),
-            header("显示"),
+            labelledRow(L10n.t("缩略图背景"), backgroundPopUp),
+            header(L10n.t("显示")),
             bwPreviewButton,
         ])
     }
@@ -177,12 +183,12 @@ final class PreferencesWindowController: NSWindowController {
             button.action = #selector(controlChanged(_:))
         }
         return pane([
-            header("打标"),
+            header(L10n.t("打标")),
             autoTagButton,
             idleAutoTagButton,
-            note("两个开关互不替代：前者管新导入的素材，后者管库里漏打的旧素材。"),
-            header("模型与密钥"),
-            button("打开 AI 设置…", #selector(openAISettingsAction(_:))),
+            note(L10n.t("两个开关互不替代：前者管新导入的素材，后者管库里漏打的旧素材。")),
+            header(L10n.t("模型与密钥")),
+            button(L10n.t("打开 AI 设置…"), #selector(openAISettingsAction(_:))),
         ])
     }
 
@@ -199,21 +205,21 @@ final class PreferencesWindowController: NSWindowController {
             label.textColor = .secondaryLabelColor
         }
         return pane([
-            header("三栏宽度"),
-            note("拖分隔线或拖这里都能调；宽度会自动记住。内容栏保底 420pt，再窄瀑布流只剩一列。"),
-            labelledRow("侧栏", sidebarSlider),
+            header(L10n.t("三栏宽度")),
+            note(L10n.t("拖分隔线或拖这里都能调；宽度会自动记住。内容栏保底 420pt，再窄瀑布流只剩一列。")),
+            labelledRow(L10n.t("侧栏"), sidebarSlider),
             sidebarValueLabel,
-            labelledRow("检查器", inspectorSlider),
+            labelledRow(L10n.t("检查器"), inspectorSlider),
             inspectorValueLabel,
-            button("恢复默认分栏", #selector(resetPaneWidthsAction(_:))),
+            button(L10n.t("恢复默认分栏"), #selector(resetPaneWidthsAction(_:))),
         ])
     }
 
     private func makePluginPane() -> NSView {
         return pane([
-            header("插件目录"),
-            note("插件解包后安装在「应用支持」目录下；从文件安装请用「插件 → 从文件安装…」。"),
-            button("在访达中显示插件目录", #selector(revealPluginDirectoryAction(_:))),
+            header(L10n.t("插件目录")),
+            note(L10n.t("插件解包后安装在「应用支持」目录下；从文件安装请用「插件 → 从文件安装…」。")),
+            button(L10n.t("在访达中显示插件目录"), #selector(revealPluginDirectoryAction(_:))),
         ])
     }
 
@@ -221,13 +227,13 @@ final class PreferencesWindowController: NSWindowController {
         statusLabel.font = .systemFont(ofSize: 11)
         statusLabel.textColor = .secondaryLabelColor
         return pane([
-            header("索引"),
-            note("索引只是缓存，可随时从素材库重建；重建不改动任何原始文件。"),
-            button("重建索引", #selector(rebuildIndexAction(_:))),
-            header("位置"),
-            button("在访达中显示素材库", #selector(revealLibraryAction(_:))),
-            header("缓存"),
-            button("清空缩略图内存缓存", #selector(clearThumbnailCacheAction(_:))),
+            header(L10n.t("索引")),
+            note(L10n.t("索引只是缓存，可随时从素材库重建；重建不改动任何原始文件。")),
+            button(L10n.t("重建索引"), #selector(rebuildIndexAction(_:))),
+            header(L10n.t("位置")),
+            button(L10n.t("在访达中显示素材库"), #selector(revealLibraryAction(_:))),
+            header(L10n.t("缓存")),
+            button(L10n.t("清空缩略图内存缓存"), #selector(clearThumbnailCacheAction(_:))),
             statusLabel,
         ])
     }
@@ -247,6 +253,21 @@ final class PreferencesWindowController: NSWindowController {
             ($0.representedObject as? String) == current
         }
         backgroundPopUp.selectItem(at: index ?? 0)
+
+        languagePopUp.removeAllItems()
+        languagePopUp.addItem(withTitle: L10n.t("跟随系统"))
+        languagePopUp.lastItem?.representedObject = ""
+        for language in L10n.supported {
+            languagePopUp.addItem(withTitle: L10n.displayName(for: language))
+            languagePopUp.lastItem?.representedObject = language
+        }
+        let chosen = settings.interfaceLanguage
+        let languageIndex = languagePopUp.itemArray.firstIndex {
+            ($0.representedObject as? String) == chosen
+        }
+        languagePopUp.selectItem(at: languageIndex ?? 0)
+        languagePopUp.target = self
+        languagePopUp.action = #selector(languageChanged(_:))
 
         let widths = settings.paneWidths
         sidebarSlider.doubleValue = widths.sidebar
@@ -281,6 +302,13 @@ final class PreferencesWindowController: NSWindowController {
         onChange?()
     }
 
+    @objc private func languageChanged(_ sender: Any?) {
+        let value = languagePopUp.selectedItem?.representedObject as? String ?? ""
+        env.settings.interfaceLanguage = value
+        L10n.invalidateCache()
+        statusLabel.stringValue = L10n.t("界面语言已保存，重启后生效")
+    }
+
     @objc private func paneSliderChanged(_ sender: Any?) {
         updatePaneValueLabels()
         let widths = currentPaneWidths()
@@ -298,10 +326,10 @@ final class PreferencesWindowController: NSWindowController {
 
     @objc private func resetAllSettingsAction(_ sender: Any?) {
         let alert = NSAlert()
-        alert.messageText = "恢复默认设置？"
-        alert.informativeText = "只重置界面设置，素材、标签与打标结果不受影响。"
-        alert.addButton(withTitle: "恢复")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = L10n.t("恢复默认设置？")
+        alert.informativeText = L10n.t("只重置界面设置，素材、标签与打标结果不受影响。")
+        alert.addButton(withTitle: L10n.t("恢复"))
+        alert.addButton(withTitle: L10n.t("取消"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let settings = env.settings
         settings.hoverPreviewEnabled = true
@@ -315,7 +343,7 @@ final class PreferencesWindowController: NSWindowController {
         loadSettings()
         onChange?()
         onPaneWidthsChanged?(.standard)
-        statusLabel.stringValue = "已恢复默认设置"
+        statusLabel.stringValue = L10n.t("已恢复默认设置")
     }
 
     @objc private func openRepositoryAction(_ sender: Any?) {
@@ -336,7 +364,7 @@ final class PreferencesWindowController: NSWindowController {
 
     @objc private func revealLibraryAction(_ sender: Any?) {
         guard let root = env.libraryRoot else {
-            statusLabel.stringValue = "尚未打开素材库"
+            statusLabel.stringValue = L10n.t("尚未打开素材库")
             return
         }
         NSWorkspace.shared.activateFileViewerSelecting([root])
@@ -344,7 +372,7 @@ final class PreferencesWindowController: NSWindowController {
 
     @objc private func rebuildIndexAction(_ sender: Any?) {
         guard let store = env.store, let index = env.index else {
-            statusLabel.stringValue = "尚未打开素材库"
+            statusLabel.stringValue = L10n.t("尚未打开素材库")
             return
         }
         do {
@@ -352,16 +380,16 @@ final class PreferencesWindowController: NSWindowController {
                 try index.rebuild(store: store)
             }
             try env.reloadLibraryData()
-            statusLabel.stringValue = "索引已重建（\(env.items.count) 项）"
+            statusLabel.stringValue = String(format: L10n.t("索引已重建（%d 项）"), env.items.count)
         } catch {
-            statusLabel.stringValue = "重建失败：\(error)"
+            statusLabel.stringValue = String(format: L10n.t("重建失败：%@"), "\(error)")
             NSLog("settings rebuild index failed: \(error)")
         }
     }
 
     @objc private func clearThumbnailCacheAction(_ sender: Any?) {
         ThumbnailCache.shared.invalidateAll()
-        statusLabel.stringValue = "缩略图内存缓存已清空（下次滚动重新解码）"
+        statusLabel.stringValue = L10n.t("缩略图内存缓存已清空（下次滚动重新解码）")
     }
 
     @objc func closeAction(_ sender: Any?) {
@@ -373,10 +401,10 @@ extension ThumbnailBackground {
     /// 界面用中文名；映射留在 App 层，Core 只管取值合法性。
     var title: String {
         switch self {
-        case .black: "黑"
-        case .gray: "灰"
-        case .grid: "网格"
-        case .white: "白"
+        case .black: L10n.t("黑")
+        case .gray: L10n.t("灰")
+        case .grid: L10n.t("网格")
+        case .white: L10n.t("白")
         }
     }
 }

@@ -195,12 +195,12 @@ final class MainViewController: NSViewController {
         barStack.translatesAutoresizingMaskIntoConstraints = false
         barStack.addArrangedSubview(makeNavigationGroup())
         for (title, symbol, action) in [
-            ("导入…", "square.and.arrow.down", #selector(importFilesAction(_:))),
-            ("AI 打标", "sparkles", #selector(aiTagSelected(_:))),
-            ("库巡检", "checkmark.shield", #selector(runIntegrityCheck(_:))),
-            ("颜色", "eyedropper", #selector(colorSearch(_:))),
-            ("筛选", "line.3.horizontal.decrease.circle", #selector(showFilter(_:))),
-            ("AI 设置", "gearshape", #selector(showAISettings(_:))),
+            (L10n.t("导入…"), "square.and.arrow.down", #selector(importFilesAction(_:))),
+            (L10n.t("AI 打标"), "sparkles", #selector(aiTagSelected(_:))),
+            (L10n.t("库巡检"), "checkmark.shield", #selector(runIntegrityCheck(_:))),
+            (L10n.t("颜色"), "eyedropper", #selector(colorSearch(_:))),
+            (L10n.t("筛选"), "line.3.horizontal.decrease.circle", #selector(showFilter(_:))),
+            (L10n.t("AI 设置"), "gearshape", #selector(showAISettings(_:))),
         ] {
             let button = NSButton(title: title, target: self, action: action)
             button.bezelStyle = .texturedRounded

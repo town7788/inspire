@@ -30,6 +30,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp ".build/release/InspireApp" "$APP/Contents/MacOS/Inspire"
 # 本地模型清单随包分发（S2.5 设置面板读取；条目 = 审计通过集）。
 cp models.json "$APP/Contents/Resources/models.json"
+# 界面文案本地化：.lproj 必须落在 Contents/Resources 下，Bundle.main 才能按语言找到。
+for lproj in Sources/InspireApp/Resources/*.lproj; do
+    [ -d "$lproj" ] || continue
+    cp -R "$lproj" "$APP/Contents/Resources/"
+done
+
 # 应用图标（assets/AppIcon.icns 由 scripts/make-icon.sh 生成）。
 if [ -f assets/AppIcon.icns ]; then
     cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
@@ -58,6 +64,16 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>${BUILD_NUMBER}</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh-Hans</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+        <string>en</string>
+        <string>ja</string>
+        <string>ko</string>
+    </array>
 </dict>
 </plist>
 PLIST

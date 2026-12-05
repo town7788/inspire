@@ -9,11 +9,11 @@ enum ContentLayoutMode: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .waterfall: "瀑布流"
-        case .grid: "网格"
+        case .waterfall: L10n.t("瀑布流")
+        case .grid: L10n.t("网格")
         // 自适应：行等高，行内宽度按原比例铺满。
-        case .justified: "自适应"
-        case .list: "列表"
+        case .justified: L10n.t("自适应")
+        case .list: L10n.t("列表")
         }
     }
 }
@@ -35,13 +35,13 @@ enum SortMode: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .name: "名称"
-        case .dateAdded: "日期"
-        case .size: "大小"
-        case .ext: "扩展名"
-        case .star: "评分"
-        case .random: "随机"
-        case .dimension: "尺寸"
+        case .name: L10n.t("名称")
+        case .dateAdded: L10n.t("日期")
+        case .size: L10n.t("大小")
+        case .ext: L10n.t("扩展名")
+        case .star: L10n.t("评分")
+        case .random: L10n.t("随机")
+        case .dimension: L10n.t("尺寸")
         }
     }
 
@@ -58,11 +58,11 @@ enum SmartViewKind: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .all: "全部"
-        case .recent: "最近使用"
-        case .uncategorized: "未分类"
-        case .untagged: "未标签"
-        case .trash: "回收站"
+        case .all: L10n.t("全部")
+        case .recent: L10n.t("最近使用")
+        case .uncategorized: L10n.t("未分类")
+        case .untagged: L10n.t("未标签")
+        case .trash: L10n.t("回收站")
         }
     }
 

@@ -53,6 +53,11 @@ build_slice arm64 arm64-apple-macosx11.0
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$OUT/x86_64/Inspire" "$OUT/arm64/Inspire" -output "$APP/Contents/MacOS/Inspire"
 
+for lproj in Sources/InspireApp/Resources/*.lproj; do
+    [ -d "$lproj" ] || continue
+    cp -R "$lproj" "$APP/Contents/Resources/"
+done
+
 if [ -f assets/AppIcon.icns ]; then
     cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 else
@@ -80,6 +85,16 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>${BUILD_NUMBER}</string>
     <key>LSMinimumSystemVersion</key>
     <string>10.15</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh-Hans</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+        <string>en</string>
+        <string>ja</string>
+        <string>ko</string>
+    </array>
 </dict>
 </plist>
 PLIST

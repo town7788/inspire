@@ -7,6 +7,8 @@ let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 
 let env = AppEnvironment.shared
+// 文案语言一次定终身：设置里改语言需重启（全量界面重建成本高，先不做热切）。
+L10n.configure(override: env.settings.interfaceLanguage)
 if !env.openDefaultLibrary() {
     NSLog("default library open failed; UI will show empty state")
 }
@@ -42,15 +44,15 @@ let appMenuItem = NSMenuItem()
 mainMenu.addItem(appMenuItem)
 let appMenu = NSMenu()
 appMenu.addItem(
-    withTitle: "关于 Inspire", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+    withTitle: L10n.t("关于 Inspire"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
     keyEquivalent: "")
 appMenu.addItem(.separator())
 appMenu.addItem(
-    withTitle: "偏好设置…", action: #selector(MainViewController.showPreferencesAction(_:)),
+    withTitle: L10n.t("偏好设置…"), action: #selector(MainViewController.showPreferencesAction(_:)),
     keyEquivalent: ",")
 appMenu.addItem(.separator())
 appMenu.addItem(
-    withTitle: "退出 Inspire", action: #selector(NSApplication.terminate(_:)),
+    withTitle: L10n.t("退出 Inspire"), action: #selector(NSApplication.terminate(_:)),
     keyEquivalent: "q")
 appMenuItem.submenu = appMenu
 
@@ -58,38 +60,38 @@ appMenuItem.submenu = appMenu
 
 let fileMenuItem = NSMenuItem()
 mainMenu.addItem(fileMenuItem)
-let fileMenu = NSMenu(title: "文件")
+let fileMenu = NSMenu(title: L10n.t("文件"))
 fileMenu.addItem(
-    withTitle: "导入文件…", action: #selector(MainViewController.importFilesAction(_:)),
+    withTitle: L10n.t("导入文件…"), action: #selector(MainViewController.importFilesAction(_:)),
     keyEquivalent: "")
 fileMenu.addItem(
-    withTitle: "导入文件夹…",
+    withTitle: L10n.t("导入文件夹…"),
     action: #selector(MainViewController.importFoldersAction(_:)), keyEquivalent: "")
 fileMenu.addItem(
-    withTitle: "导入剪贴板",
+    withTitle: L10n.t("导入剪贴板"),
     action: #selector(MainViewController.importClipboardAction(_:)), keyEquivalent: "v")
 fileMenu.addItem(.separator())
 fileMenu.addItem(
-    withTitle: "从素材库迁移…",
+    withTitle: L10n.t("从素材库迁移…"),
     action: #selector(MainViewController.migrateLibraryAction(_:)), keyEquivalent: "")
 fileMenuItem.submenu = fileMenu
 
 let editMenuItem = NSMenuItem()
 mainMenu.addItem(editMenuItem)
-let editMenu = NSMenu(title: "编辑")
+let editMenu = NSMenu(title: L10n.t("编辑"))
 editMenu.addItem(
-    withTitle: "撤销", action: #selector(MainViewController.undoAction(_:)), keyEquivalent: "z")
+    withTitle: L10n.t("撤销"), action: #selector(MainViewController.undoAction(_:)), keyEquivalent: "z")
 editMenu.addItem(
-    withTitle: "重做", action: #selector(MainViewController.redoAction(_:)),
+    withTitle: L10n.t("重做"), action: #selector(MainViewController.redoAction(_:)),
     keyEquivalent: "Z")
 editMenu.addItem(.separator())
 editMenu.addItem(
-    withTitle: "全选", action: #selector(NSResponder.selectAll(_:)), keyEquivalent: "a")
+    withTitle: L10n.t("全选"), action: #selector(NSResponder.selectAll(_:)), keyEquivalent: "a")
 editMenuItem.submenu = editMenu
 
 let viewMenuItem = NSMenuItem()
 mainMenu.addItem(viewMenuItem)
-let viewMenu = NSMenu(title: "视图")
+let viewMenu = NSMenu(title: L10n.t("视图"))
 for mode in ContentLayoutMode.allCases {
     let item = NSMenuItem(
         title: mode.title, action: #selector(MainViewController.selectLayout(_:)),
@@ -100,86 +102,86 @@ for mode in ContentLayoutMode.allCases {
 viewMenu.addItem(.separator())
 for mode in SortMode.allCases {
     let item = NSMenuItem(
-        title: "排序: \(mode.title)", action: #selector(MainViewController.selectSort(_:)),
+        title: String(format: L10n.t("排序: %@"), mode.title), action: #selector(MainViewController.selectSort(_:)),
         keyEquivalent: "")
     item.representedObject = mode.rawValue
     viewMenu.addItem(item)
 }
 viewMenu.addItem(.separator())
 viewMenu.addItem(
-    withTitle: "简报模式", action: #selector(MainViewController.showBriefingAction(_:)),
+    withTitle: L10n.t("简报模式"), action: #selector(MainViewController.showBriefingAction(_:)),
     keyEquivalent: "")
 viewMenu.addItem(
-    withTitle: "窗口置顶", action: #selector(MainViewController.toggleWindowPinned(_:)),
+    withTitle: L10n.t("窗口置顶"), action: #selector(MainViewController.toggleWindowPinned(_:)),
     keyEquivalent: "")
 viewMenu.addItem(
-    withTitle: "后退", action: #selector(MainViewController.navigateBack(_:)),
+    withTitle: L10n.t("后退"), action: #selector(MainViewController.navigateBack(_:)),
     keyEquivalent: "[")
 viewMenu.addItem(
-    withTitle: "前进", action: #selector(MainViewController.navigateForward(_:)),
+    withTitle: L10n.t("前进"), action: #selector(MainViewController.navigateForward(_:)),
     keyEquivalent: "]")
 viewMenu.addItem(
-    withTitle: "放大缩略图", action: #selector(MainViewController.zoomGridIn(_:)),
+    withTitle: L10n.t("放大缩略图"), action: #selector(MainViewController.zoomGridIn(_:)),
     keyEquivalent: "=")
 viewMenu.addItem(
-    withTitle: "缩小缩略图", action: #selector(MainViewController.zoomGridOut(_:)),
+    withTitle: L10n.t("缩小缩略图"), action: #selector(MainViewController.zoomGridOut(_:)),
     keyEquivalent: "-")
 viewMenu.addItem(
-    withTitle: "恢复默认分栏", action: #selector(MainViewController.resetPaneWidthsAction(_:)),
+    withTitle: L10n.t("恢复默认分栏"), action: #selector(MainViewController.resetPaneWidthsAction(_:)),
     keyEquivalent: "")
 viewMenu.addItem(.separator())
 viewMenu.addItem(
-    withTitle: "切换布局", action: #selector(MainViewController.cycleLayout(_:)),
+    withTitle: L10n.t("切换布局"), action: #selector(MainViewController.cycleLayout(_:)),
     keyEquivalent: "l")
 viewMenuItem.submenu = viewMenu
 
 let itemMenuItem = NSMenuItem()
 mainMenu.addItem(itemMenuItem)
-let itemMenu = NSMenu(title: "素材")
+let itemMenu = NSMenu(title: L10n.t("素材"))
 itemMenu.addItem(
-    withTitle: "打开详情", action: #selector(MainViewController.openDetailAction(_:)),
+    withTitle: L10n.t("打开详情"), action: #selector(MainViewController.openDetailAction(_:)),
     keyEquivalent: "i")
 itemMenu.addItem(
-    withTitle: "空格预览", action: #selector(MainViewController.openPreviewAction(_:)),
+    withTitle: L10n.t("空格预览"), action: #selector(MainViewController.openPreviewAction(_:)),
     keyEquivalent: " ")
 itemMenu.addItem(
-    withTitle: "打开原件", action: #selector(MainViewController.openOriginalAction(_:)),
+    withTitle: L10n.t("打开原件"), action: #selector(MainViewController.openOriginalAction(_:)),
     keyEquivalent: "o")
 itemMenu.addItem(.separator())
 itemMenu.addItem(
-    withTitle: "移入回收站", action: #selector(MainViewController.deleteToTrash(_:)),
+    withTitle: L10n.t("移入回收站"), action: #selector(MainViewController.deleteToTrash(_:)),
     keyEquivalent: "\u{08}")
 itemMenu.addItem(
-    withTitle: "恢复", action: #selector(MainViewController.restoreAction(_:)),
+    withTitle: L10n.t("恢复"), action: #selector(MainViewController.restoreAction(_:)),
     keyEquivalent: "")
 itemMenu.addItem(
-    withTitle: "彻底删除…", action: #selector(MainViewController.purgeAction(_:)),
+    withTitle: L10n.t("彻底删除…"), action: #selector(MainViewController.purgeAction(_:)),
     keyEquivalent: "")
 itemMenu.addItem(.separator())
 itemMenu.addItem(
-    withTitle: "标签编辑…", action: #selector(MainViewController.editTags(_:)),
+    withTitle: L10n.t("标签编辑…"), action: #selector(MainViewController.editTags(_:)),
     keyEquivalent: "t")
 itemMenu.addItem(
-    withTitle: "标签管理…", action: #selector(MainViewController.showTagManager(_:)),
+    withTitle: L10n.t("标签管理…"), action: #selector(MainViewController.showTagManager(_:)),
     keyEquivalent: "")
 itemMenu.addItem(
-    withTitle: "查找重复…", action: #selector(MainViewController.showDuplicates(_:)),
+    withTitle: L10n.t("查找重复…"), action: #selector(MainViewController.showDuplicates(_:)),
     keyEquivalent: "")
 itemMenu.addItem(
-    withTitle: "导出 XMP", action: #selector(MainViewController.exportXMPAction(_:)),
+    withTitle: L10n.t("导出 XMP"), action: #selector(MainViewController.exportXMPAction(_:)),
     keyEquivalent: "")
 itemMenu.addItem(
-    withTitle: "从 XMP 导入…", action: #selector(MainViewController.importXMPAction(_:)),
+    withTitle: L10n.t("从 XMP 导入…"), action: #selector(MainViewController.importXMPAction(_:)),
     keyEquivalent: "")
 itemMenu.addItem(
-    withTitle: "找相似（视觉）…", action: #selector(MainViewController.findSimilarAction(_:)),
+    withTitle: L10n.t("找相似（视觉）…"), action: #selector(MainViewController.findSimilarAction(_:)),
     keyEquivalent: "")
 itemMenu.addItem(
-    withTitle: "快速分类到文件夹…", action: #selector(MainViewController.quickClassify(_:)),
+    withTitle: L10n.t("快速分类到文件夹…"), action: #selector(MainViewController.quickClassify(_:)),
     keyEquivalent: "f")
 for star in 0...5 {
     let item = NSMenuItem(
-        title: "星级 \(star)", action: #selector(MainViewController.starFromMenu(_:)),
+        title: String(format: L10n.t("星级 %d"), star), action: #selector(MainViewController.starFromMenu(_:)),
         keyEquivalent: "")
     item.tag = star
     itemMenu.addItem(item)
@@ -188,52 +190,52 @@ itemMenuItem.submenu = itemMenu
 
 let libraryMenuItem = NSMenuItem()
 mainMenu.addItem(libraryMenuItem)
-let libraryMenu = NSMenu(title: "库")
+let libraryMenu = NSMenu(title: L10n.t("库"))
 libraryMenu.addItem(
-    withTitle: "完整性巡检",
+    withTitle: L10n.t("完整性巡检"),
     action: #selector(MainViewController.runIntegrityCheck(_:)), keyEquivalent: "")
 libraryMenuItem.submenu = libraryMenu
 
 let aiMenuItem = NSMenuItem()
 mainMenu.addItem(aiMenuItem)
-let aiMenu = NSMenu(title: "AI")
+let aiMenu = NSMenu(title: L10n.t("AI"))
 aiMenu.addItem(
-    withTitle: "对选中打标", action: #selector(MainViewController.aiTagSelected(_:)),
+    withTitle: L10n.t("对选中打标"), action: #selector(MainViewController.aiTagSelected(_:)),
     keyEquivalent: "")
 aiMenu.addItem(
-    withTitle: "对当前文件夹打标", action: #selector(MainViewController.aiTagFolder(_:)),
+    withTitle: L10n.t("对当前文件夹打标"), action: #selector(MainViewController.aiTagFolder(_:)),
     keyEquivalent: "")
 aiMenu.addItem(
-    withTitle: "重跑全部", action: #selector(MainViewController.aiTagAll(_:)),
+    withTitle: L10n.t("重跑全部"), action: #selector(MainViewController.aiTagAll(_:)),
     keyEquivalent: "")
 aiMenu.addItem(
-    withTitle: "补打未打标", action: #selector(MainViewController.aiTagUntagged(_:)),
+    withTitle: L10n.t("补打未打标"), action: #selector(MainViewController.aiTagUntagged(_:)),
     keyEquivalent: "")
 aiMenu.addItem(.separator())
 aiMenu.addItem(
-    withTitle: "AI 设置…", action: #selector(MainViewController.showAISettings(_:)),
+    withTitle: L10n.t("AI 设置…"), action: #selector(MainViewController.showAISettings(_:)),
     keyEquivalent: "")
 aiMenuItem.submenu = aiMenu
 
 let searchMenuItem = NSMenuItem()
 mainMenu.addItem(searchMenuItem)
-let searchMenu = NSMenu(title: "搜索")
+let searchMenu = NSMenu(title: L10n.t("搜索"))
 searchMenu.addItem(
-    withTitle: "筛选…", action: #selector(MainViewController.showFilter(_:)),
+    withTitle: L10n.t("筛选…"), action: #selector(MainViewController.showFilter(_:)),
     keyEquivalent: "")
 searchMenu.addItem(
-    withTitle: "快速切换…", action: #selector(MainViewController.showQuickSwitch(_:)),
+    withTitle: L10n.t("快速切换…"), action: #selector(MainViewController.showQuickSwitch(_:)),
     keyEquivalent: "k")
 searchMenuItem.submenu = searchMenu
 
 let pluginMenuItem = NSMenuItem()
 mainMenu.addItem(pluginMenuItem)
-let pluginMenu = NSMenu(title: "插件")
+let pluginMenu = NSMenu(title: L10n.t("插件"))
 pluginMenu.addItem(
-    withTitle: "插件中心…", action: #selector(MainViewController.showPluginCenter(_:)),
+    withTitle: L10n.t("插件中心…"), action: #selector(MainViewController.showPluginCenter(_:)),
     keyEquivalent: "")
 pluginMenu.addItem(
-    withTitle: "从文件安装…", action: #selector(MainViewController.installPluginFromFile(_:)),
+    withTitle: L10n.t("从文件安装…"), action: #selector(MainViewController.installPluginFromFile(_:)),
     keyEquivalent: "")
 pluginMenuItem.submenu = pluginMenu
 
