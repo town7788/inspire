@@ -29,6 +29,7 @@
 | v0.2.2 | 应用图标、未签名 DMG 脚本、README、Apache-2.0 LICENSE、版本号参数化 | 366 |
 | v0.3.0–0.3.2 | 层级标签、XMP、智能相册、以图搜图（真推理验证）、五语言、分栏可调、设置六分区、标签分区 | 418 |
 | v0.3.3–0.3.5 | 仅 Apple Silicon 收敛、文案补齐 247 键、搜索谓词、配色导出（HEX/CSS/ASE）、重复合并三态+UI、Quick Look 扩展、索引指纹自愈 | 436 |
+| v0.3.7 | 修复窗口高度死锁、搜索未覆盖标签、颜色筛选过松且不排序（合并 v0.3.6/v0.3.8） | 439 |
 
 验收命令：`swift run TestMain`（406 条，约 40s）；`INSPIRE_PERF=1` 追加 5 万基准（约 3 分钟）。
 
@@ -102,11 +103,11 @@
 |---|---|
 | 仓库 | https://github.com/town7788/inspire（public） |
 | 分支 | `release` 跟踪 `origin/main`；本地 `feature/*` 历史未推送 |
-| 最新发行 | `v0.3.5`（`9d7a9f5`）https://github.com/town7788/inspire/releases/tag/v0.3.5 |
-| 发行资产 | `Inspire-0.3.5-unsigned.dmg`（13.2 MB，macOS 14+ / Apple Silicon，含 ONNX 与 Quick Look 扩展） |
+| 最新发行 | `v0.3.7`（`38ec3fa`）https://github.com/town7788/inspire/releases/tag/v0.3.7 |
+| 发行资产 | `Inspire-0.3.7-unsigned.dmg`（13.2 MB，macOS 14+ / Apple Silicon，含 ONNX 与 Quick Look 扩展） |
 | 历史发行 | `v0.2.0`，资产 `Inspire-0.2.0-unsigned.dmg`（约 12MB） |
 | 许可 | Apache-2.0（LICENSE 已随仓库） |
-| 已知待补 | 仓库 Topics 为空（可选）；正式签名与公证待开发者账号；演示截图未附图 |
+| 已知待补 | 正式签名与公证待开发者账号；演示截图未附图；v0.3.6/v0.3.8 已并入 v0.3.7，不再单独发布 |
 | 兼容性 | **v0.3.3 起放弃 macOS 10.x / 11–13，且仅支持 Apple Silicon**：legacy 通用二进制与 `INSPIRE_LEGACY` 分支已移除；`make-app.sh` 增加架构闸门，产物非 arm64 单切片即拒绝出包 |
 
 发布流程（可复用）：
