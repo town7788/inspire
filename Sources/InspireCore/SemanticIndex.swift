@@ -73,7 +73,21 @@ public enum SemanticIndex {
     ) async throws -> Int {
         if let limit, limit < 0 { throw SemanticIndexError.invalidLimit(limit) }
         let missing = try index.missingEmbeddingIDs(candidateIDs: ids)
-        let targets = limit.map { Array(missing.prefix($0)) } ?? missing
+        var targets = missing
+        // 模型换代：向量由旧模型产出时维度/语义都不可比，必须全量重算。
+        // 判据是模型文件指纹（大小），不靠探针——探针会白白重算一张已索引的图，
+        // 还会破坏「已索引即跳过」的语义。
+        let fingerprint = Self.modelFingerprint(embedder.modelURL)
+        let recorded = try index.metaValue(forKey: Self.fingerprintKey)
+        // 只在「记录过指纹且与当前模型不同」时重算：新库没有历史向量可言，
+        // 首次跑完记录指纹，之后就靠它判断换代。
+        if let fingerprint, let recorded, recorded != fingerprint {
+            let stale = try index.embeddingDimensions().keys.filter { id in
+                ids.contains(id)
+            }
+            targets = (missing + stale).uniqued()
+        }
+        targets = limit.map { Array(targets.prefix($0)) } ?? targets
         guard !targets.isEmpty else { return 0 }
 
         var progress = SemanticIndexProgress(totalCount: targets.count)
@@ -90,8 +104,22 @@ public enum SemanticIndex {
             }
             onProgress?(progress)
         }
+        if let fingerprint {
+            try index.setMetaValue(fingerprint, forKey: Self.fingerprintKey)
+        }
         return indexed
     }
+
+    /// 模型指纹：文件大小即可——换模型/换量化版本必然变，且不用读 370MB。
+    static func modelFingerprint(_ url: URL) -> String? {
+        guard
+            let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+            let size = attrs[.size] as? Int64, size > 0
+        else { return nil }
+        return String(size)
+    }
+
+    static let fingerprintKey = "embedding.modelFingerprint"
 
     /// 与 `id` 最相似的素材（余弦降序，排除自身，只比同维向量）。
     /// 目标无向量抛 `notIndexed`；没有可比项时返回空数组（原因见 `similarity`）。
@@ -159,5 +187,13 @@ public enum SemanticIndex {
             sum += Double(lhs[i]) * Double(rhs[i])
         }
         return sum
+    }
+}
+
+extension Array where Element: Hashable {
+    /// 保序去重：同一 id 可能同时来自「缺项」与「陈旧」两份清单。
+    fileprivate func uniqued() -> [Element] {
+        var seen = Set<Element>()
+        return filter { seen.insert($0).inserted }
     }
 }

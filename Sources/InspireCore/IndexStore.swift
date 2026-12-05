@@ -72,6 +72,13 @@ public final class IndexStore: @unchecked Sendable {
         try exec(
             "CREATE INDEX IF NOT EXISTS idx_item_folders_folder ON item_folders(folder_id);")
         // 视觉 embedding（S4.1）：派生缓存，vector 为 Float32 小端 BLOB。
+        // exec 只执行单条语句，两条表必须分开建。
+        try exec("""
+            CREATE TABLE IF NOT EXISTS index_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            """)
         try exec("""
             CREATE TABLE IF NOT EXISTS embeddings (
                 item_id TEXT PRIMARY KEY,
@@ -383,8 +390,52 @@ public final class IndexStore: @unchecked Sendable {
         return out
     }
 
+    /// 索引级元信息（键值）。目前只存「向量由哪个模型产出」的指纹，
+    /// 用来在模型换代后判断旧向量是否需要重算。
+    public func metaValue(forKey key: String) throws -> String? {
+        let stmt = try prepare("SELECT value FROM index_meta WHERE key = ?", [.text(key)])
+        defer { sqlite3_finalize(stmt) }
+        switch sqlite3_step(stmt) {
+        case SQLITE_ROW:
+            guard let c = sqlite3_column_text(stmt, 0) else { return nil }
+            return String(cString: c)
+        case SQLITE_DONE:
+            return nil
+        default:
+            throw LibraryError.corrupt("step failed: \(lastError())")
+        }
+    }
+
+    public func setMetaValue(_ value: String, forKey key: String) throws {
+        try exec(
+            """
+            INSERT INTO index_meta (key, value) VALUES (?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """, [.text(key), .text(value)])
+    }
+
     public func deleteEmbedding(id: String) throws {
         try exec("DELETE FROM embeddings WHERE item_id = ?", [.text(id)])
+    }
+
+    /// 已装向量的 id 集合与维度（id → dim）。
+    public func embeddingDimensions() throws -> [String: Int] {
+        let stmt = try prepare("SELECT item_id, dim FROM embeddings", [])
+        defer { sqlite3_finalize(stmt) }
+        var result: [String: Int] = [:]
+        while true {
+            switch sqlite3_step(stmt) {
+            case SQLITE_ROW:
+                guard let c = sqlite3_column_text(stmt, 0) else {
+                    throw LibraryError.corrupt("embeddings row without item_id")
+                }
+                result[String(cString: c)] = Int(sqlite3_column_int(stmt, 1))
+            case SQLITE_DONE:
+                return result
+            default:
+                throw LibraryError.corrupt("step failed: \(lastError())")
+            }
+        }
     }
 
     /// 缺向量的候选 ID（保持入参顺序并去重）。存在性按行判断，

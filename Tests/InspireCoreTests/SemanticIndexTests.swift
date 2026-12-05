@@ -267,4 +267,40 @@ struct SemanticIndexTests {
         }
         index.close()
     }
+
+    /// 模型换代：模型指纹变化后旧向量必须重算（维度/语义都不可比）。
+    func testIndexMissingRecomputesWhenModelFingerprintChanges() async throws {
+        let (store, index, dir) = try makeLibrary()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try addItem(store, index, id: "A")
+        try addItem(store, index, id: "B")
+
+        // 第一代模型（2 维）：建索引并记录指纹
+        let old = try makeEmbedder(dir: dir, values: [3, 4], outputShape: [1, 2])
+        _ = try await SemanticIndex.indexMissing(
+            ids: ["A", "B"], store: store, index: index, embedder: old)
+        let firstDims = try index.embeddingDimensions()
+        expectEqual(firstDims["A"], 2)
+
+        // 换模型：不同体积的模型文件 + 3 维输出
+        let newModelURL = dir.appendingPathComponent("vision_model_v2.onnx")
+        try Data("fake-vision-tower-v2-longer".utf8).write(to: newModelURL)
+        let new = VisionEmbedder(
+            modelURL: newModelURL,
+            sessionProvider: { _ in
+                FakeVisionSession(values: [1, 0, 0], outputShape: [1, 3])
+            })
+        let written = try await SemanticIndex.indexMissing(
+            ids: ["A", "B"], store: store, index: index, embedder: new)
+
+        expectEqual(written, 2, "换模型后两条都要重算")
+        let dims = try index.embeddingDimensions()
+        expectEqual(dims["A"], 3)
+        expectEqual(dims["B"], 3)
+        // 同模型再跑一次不应重复计算
+        let again = try await SemanticIndex.indexMissing(
+            ids: ["A", "B"], store: store, index: index, embedder: new)
+        expectEqual(again, 0)
+        index.close()
+    }
 }
