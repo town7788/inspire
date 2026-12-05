@@ -65,8 +65,20 @@ final class PluginBridge: NSObject, WKScriptMessageHandler {
 
     // MARK: - 分发
 
+    /// 需要 `library.read` 才能调用的方法。写 API 一直有门禁，读侧此前漏了：
+    /// 未声明就调 library.get / item.get 等于绕过 manifest 声明的能力范围。
+    private static let readMethods: Set<String> = [
+        "library.get", "item.getSelected", "item.get",
+        "file.getCurrent", "folder.getAll", "tag.getAll",
+    ]
+
     private func dispatch(method: String, args: [Any]) throws -> Any {
         let env = AppEnvironment.shared
+        if Self.readMethods.contains(method),
+            !PluginPermission.isGranted(record.manifest.permissions, capability: .libraryRead)
+        {
+            throw PluginBridgeError.permissionDenied(.libraryRead)
+        }
         switch method {
         case "app.getVersion":
             return InspireCoreInfo.version
