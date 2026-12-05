@@ -90,7 +90,7 @@ final class TagManagerWindowController: NSWindowController, NSWindowDelegate,
         guard let window else { return }
         let content = NSView()
 
-        let groupTitle = NSTextField(labelWithString: "标签组")
+        let groupTitle = NSTextField(labelWithString: L10n.t("标签组"))
         groupTitle.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
         groupTitle.translatesAutoresizingMaskIntoConstraints = false
 

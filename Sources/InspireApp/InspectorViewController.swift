@@ -36,7 +36,7 @@ final class InspectorViewController: NSViewController {
     private let paletteStack = NSStackView()
     private let annotationScroll = NSScrollView()
     private let annotationView = NSTextView()
-    private let annotationPlaceholder = NSTextField(labelWithString: "添加注释")
+    private let annotationPlaceholder = NSTextField(labelWithString: L10n.t("添加注释"))
     private let urlField = NSTextField()
     private let tagChips = NSStackView()
     private let folderChips = NSStackView()
@@ -435,7 +435,7 @@ final class InspectorViewController: NSViewController {
         paletteStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let colors = inspire?.palette10 ?? []
         if colors.isEmpty {
-            paletteStack.addArrangedSubview(NSTextField(labelWithString: "无色板"))
+            paletteStack.addArrangedSubview(NSTextField(labelWithString: L10n.t("无色板")))
         } else {
             for c in colors.prefix(10) {
                 paletteStack.addArrangedSubview(makeSwatch(c))
@@ -660,7 +660,7 @@ final class InspectorViewController: NSViewController {
             records = []
         }
         guard !records.isEmpty else {
-            let empty = NSTextField(labelWithString: "无检查器插件")
+            let empty = NSTextField(labelWithString: L10n.t("无检查器插件"))
             empty.font = .systemFont(ofSize: 10)
             empty.textColor = .secondaryLabelColor
             pluginStack.addArrangedSubview(empty)
@@ -920,7 +920,7 @@ final class InspectorViewController: NSViewController {
         let menu = NSMenu()
         let candidates = env.folders.filter { !assigned.contains($0.id) }
         if candidates.isEmpty {
-            let item = NSMenuItem(title: "无可添加的文件夹", action: nil, keyEquivalent: "")
+            let item = NSMenuItem(title: L10n.t("无可添加的文件夹"), action: nil, keyEquivalent: "")
             item.isEnabled = false
             menu.addItem(item)
         } else {

@@ -121,12 +121,12 @@ final class AISettingsPanelController: NSWindowController {
 
     /// 「本地模型」区：清单三项 + 状态 + 下载/校验按钮 + 进度文本。
     private func makeModelsSection() -> NSStackView {
-        let header = NSTextField(labelWithString: "本地模型")
+        let header = NSTextField(labelWithString: L10n.t("本地模型"))
         header.font = .systemFont(ofSize: 12, weight: .semibold)
 
         var views: [NSView] = [header]
         guard let manifest = modelManager?.manifest, !manifest.models.isEmpty else {
-            let hint = NSTextField(labelWithString: "未找到可用的 models.json，本地模型不可用")
+            let hint = NSTextField(labelWithString: L10n.t("未找到可用的 models.json，本地模型不可用"))
             hint.font = .systemFont(ofSize: 11)
             hint.textColor = .secondaryLabelColor
             views.append(hint)
@@ -155,7 +155,7 @@ final class AISettingsPanelController: NSWindowController {
             "\(entry.id)  ·  \(entry.task)  ·  \(Self.formatBytes(size))  ·  \(entry.license)")
         title.font = .systemFont(ofSize: 11, weight: .medium)
 
-        let status = NSTextField(labelWithString: "状态未知")
+        let status = NSTextField(labelWithString: L10n.t("状态未知"))
         status.font = .systemFont(ofSize: 10)
         status.textColor = .secondaryLabelColor
 

@@ -30,10 +30,10 @@ final class PluginCenterController: NSWindowController, NSWindowDelegate,
     private var currentPluginID: String?
 
     private let pluginTable = NSTableView()
-    private let emptyLabel = NSTextField(labelWithString: "还没有装插件，可从文件或 URL 安装")
+    private let emptyLabel = NSTextField(labelWithString: L10n.t("还没有装插件，可从文件或 URL 安装"))
 
     private let iconView = NSImageView()
-    private let nameLabel = NSTextField(labelWithString: "未选择插件")
+    private let nameLabel = NSTextField(labelWithString: L10n.t("未选择插件"))
     private let metaLabel = NSTextField(labelWithString: "")
     private let descLabel = NSTextField(labelWithString: "")
     private let permissionLabel = NSTextField(labelWithString: "")

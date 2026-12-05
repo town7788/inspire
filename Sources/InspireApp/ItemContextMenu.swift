@@ -27,9 +27,9 @@ enum ItemContextMenuBuilder {
                 if let existing = copySubmenu {
                     submenu = existing
                 } else {
-                    submenu = NSMenu(title: "拷贝")
+                    submenu = NSMenu(title: L10n.t("拷贝"))
                     submenu.autoenablesItems = false
-                    let holder = NSMenuItem(title: "拷贝", action: nil, keyEquivalent: "")
+                    let holder = NSMenuItem(title: L10n.t("拷贝"), action: nil, keyEquivalent: "")
                     holder.submenu = submenu
                     menu.addItem(holder)
                     copySubmenu = submenu
@@ -73,7 +73,7 @@ enum ItemContextMenuBuilder {
     ) -> NSMenuItem? {
         let values = ContextMenuPolicy.starValues(selectionCount: selectionCount)
         guard !values.isEmpty else { return nil }
-        let submenu = NSMenu(title: "评分")
+        let submenu = NSMenu(title: L10n.t("评分"))
         submenu.autoenablesItems = false
         for star in values {
             let title = star > 0 ? String(repeating: "★", count: star) : "清除评分"
@@ -83,30 +83,30 @@ enum ItemContextMenuBuilder {
             item.tag = star
             submenu.addItem(item)
         }
-        let holder = NSMenuItem(title: "评分", action: nil, keyEquivalent: "")
+        let holder = NSMenuItem(title: L10n.t("评分"), action: nil, keyEquivalent: "")
         holder.submenu = submenu
         return holder
     }
 
     private static func title(for action: ItemContextAction) -> String {
         switch action {
-        case .open: "打开"
-        case .openInWindow: "在新窗口打开"
-        case .revealInFinder: "在 Finder 中显示"
-        case .rename: "重命名"
-        case .duplicate: "创建副本"
-        case .editTags: "加标签…"
-        case .addToFolder: "加入文件夹…"
-        case .copyImage: "图片"
-        case .copyFileName: "文件名"
-        case .copyFilePath: "路径"
-        case .findSimilar: "以图找图（按主色）"
-        case .tagWithAI: "AI 打标"
-        case .batchExport: "批量导出…"
-        case .exportOriginal: "导出原件…"
-        case .moveToTrash: "移到回收站"
-        case .restoreFromTrash: "恢复"
-        case .purgeFromTrash: "彻底删除…"
+        case .open: L10n.t("打开")
+        case .openInWindow: L10n.t("在新窗口打开")
+        case .revealInFinder: L10n.t("在 Finder 中显示")
+        case .rename: L10n.t("重命名")
+        case .duplicate: L10n.t("创建副本")
+        case .editTags: L10n.t("加标签…")
+        case .addToFolder: L10n.t("加入文件夹…")
+        case .copyImage: L10n.t("图片")
+        case .copyFileName: L10n.t("文件名")
+        case .copyFilePath: L10n.t("路径")
+        case .findSimilar: L10n.t("以图找图（按主色）")
+        case .tagWithAI: L10n.t("AI 打标")
+        case .batchExport: L10n.t("批量导出…")
+        case .exportOriginal: L10n.t("导出原件…")
+        case .moveToTrash: L10n.t("移到回收站")
+        case .restoreFromTrash: L10n.t("恢复")
+        case .purgeFromTrash: L10n.t("彻底删除…")
         }
     }
 }
