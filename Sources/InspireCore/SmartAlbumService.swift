@@ -120,6 +120,20 @@ public final class SmartAlbumService {
         try save(file)
     }
 
+    /// 上移/下移一位（顺序即侧栏顺序）。已在边界返回 false，不写盘。
+    public func move(id: String, by offset: Int) throws -> Bool {
+        var file = try load()
+        guard let index = file.albums.firstIndex(where: { $0.id == id }) else {
+            throw SmartAlbumError.albumNotFound(id)
+        }
+        let target = index + offset
+        guard file.albums.indices.contains(target), target != index else { return false }
+        let album = file.albums.remove(at: index)
+        file.albums.insert(album, at: target)
+        try save(file)
+        return true
+    }
+
     public func album(id: String) throws -> SmartAlbum {
         guard let album = try load().albums.first(where: { $0.id == id }) else {
             throw SmartAlbumError.albumNotFound(id)

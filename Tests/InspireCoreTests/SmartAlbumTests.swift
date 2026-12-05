@@ -134,4 +134,35 @@ final class SmartAlbumTests {
         expectEqual(album.name, "旧相册")
         expectEqual(album.filter, ItemFilter())
     }
+
+    // MARK: - 排序
+
+    func testMoveReordersAlbumsAndPersists() throws {
+        let service = try makeService()
+        let a = try service.save(name: "一", filter: ItemFilter())
+        let b = try service.save(name: "二", filter: ItemFilter())
+        let c = try service.save(name: "三", filter: ItemFilter())
+
+        expect(try service.move(id: c.id, by: -1), "向后移一位应成功")
+        expectEqual(try service.list().map(\.id), [a.id, c.id, b.id])
+        // 顺序落在文件里，换一个 service 实例读回来一致。
+        let reopened = SmartAlbumService(store: service.store)
+        expectEqual(try reopened.list().map(\.id), [a.id, c.id, b.id])
+
+        expect(try service.move(id: a.id, by: -1) == false, "已在首位应返回 false")
+        expect(try service.move(id: b.id, by: 1) == false, "已在末位应返回 false")
+    }
+
+    func testMoveUnknownAlbumThrows() throws {
+        let service = try makeService()
+        _ = try service.save(name: "一", filter: ItemFilter())
+        do {
+            _ = try service.move(id: "A_NOPE", by: 1)
+            fail("expected albumNotFound")
+        } catch let SmartAlbumError.albumNotFound(id) {
+            expectEqual(id, "A_NOPE")
+        } catch {
+            fail("wrong error: \(error)")
+        }
+    }
 }

@@ -21,7 +21,10 @@ final class FilterPanelController: NSWindowController {
     private let minStarField = NSTextField()
     private let maxStarField = NSTextField()
     private let tagsField = NSTextField()
-    private let folderField = NSTextField()
+    /// 文件夹条件用下拉：原来要求用户手填 `folderID,folderID`，没人知道该填什么。
+    /// 选中即按子树命中（`SearchService.filter` 会把 folderIDs 展开成后代集合）。
+    private let folderPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    private var availableFolders: [FolderRecord] = []
     private let createdFromField = NSTextField()
     private let createdToField = NSTextField()
     private let modifiedFromField = NSTextField()
@@ -102,7 +105,6 @@ final class FilterPanelController: NSWindowController {
         labeled("minStar", minStarField, placeholder: "0")
         labeled("maxStar", maxStarField, placeholder: "5")
         labeled("tags", tagsField, placeholder: "tag1, tag2")
-        labeled("folders", folderField, placeholder: "folderID,folderID")
         labeled("from", createdFromField, placeholder: "YYYY-MM-DD")
         labeled("to", createdToField, placeholder: "YYYY-MM-DD")
         labeled("mfrom", modifiedFromField, placeholder: "YYYY-MM-DD")
@@ -145,8 +147,8 @@ final class FilterPanelController: NSWindowController {
         stack.addArrangedSubview(label("标签（逗号分隔）"))
         stack.addArrangedSubview(tagMode)
         stack.addArrangedSubview(tagsField)
-        stack.addArrangedSubview(label("文件夹 ID（逗号分隔，含子树）"))
-        stack.addArrangedSubview(folderField)
+        stack.addArrangedSubview(label("文件夹（含子文件夹）"))
+        stack.addArrangedSubview(folderPopUp)
         stack.addArrangedSubview(label("创建时间（epoch ms 或 YYYY-MM-DD）"))
         stack.addArrangedSubview(row("起", createdFromField, createdToField))
         stack.addArrangedSubview(label("修改时间（epoch ms 或 YYYY-MM-DD）"))
@@ -174,7 +176,7 @@ final class FilterPanelController: NSWindowController {
 
         for f in [extField, minWidthField, maxWidthField, minHeightField, maxHeightField,
                   minARField, maxARField, minSizeField, maxSizeField,
-                  minStarField, maxStarField, tagsField, folderField, createdFromField,
+                  minStarField, maxStarField, tagsField, folderPopUp, createdFromField,
                   createdToField, modifiedFromField, modifiedToField,
                   annotationField, urlField, excludeExtsField, excludeTagsField]
         {
@@ -287,14 +289,44 @@ final class FilterPanelController: NSWindowController {
                 filter.tagsAll = tags
             }
         }
-        let folders = listValues(folderField)
-        if !folders.isEmpty { filter.folderIDs = folders }
+        if let folderID = folderPopUp.selectedItem?.representedObject as? String {
+            filter.folderIDs = [folderID]
+        }
         filter.createdFrom = int64OrNil(createdFromField)
         filter.createdTo = int64OrNil(createdToField)
         filter.modifiedFrom = int64OrNil(modifiedFromField)
         filter.modifiedTo = int64OrNil(modifiedToField)
         filter.includeDeleted = includeDeleted.state == .on
         return filter
+    }
+
+    /// 由上层在展示前灌入文件夹树；顺序即侧栏顺序，缩进用前缀表示层级。
+    func setFolders(_ folders: [FolderRecord]) {
+        availableFolders = folders
+        folderPopUp.removeAllItems()
+        folderPopUp.addItem(withTitle: "不限")
+        folderPopUp.lastItem?.representedObject = nil
+        let names = Dictionary(uniqueKeysWithValues: folders.map { ($0.id, $0.name) })
+        let parents = Dictionary(
+            uniqueKeysWithValues: folders.flatMap { folder in
+                folder.children.map { ($0, folder.id) }
+            })
+        func depth(_ id: String) -> Int {
+            var level = 0
+            var cursor = parents[id]
+            var guardCount = 0
+            while let current = cursor, guardCount < 32 {
+                level += 1
+                cursor = parents[current]
+                guardCount += 1
+            }
+            return level
+        }
+        for folder in folders {
+            let indent = String(repeating: "　", count: depth(folder.id))
+            folderPopUp.addItem(withTitle: indent + (names[folder.id] ?? folder.id))
+            folderPopUp.lastItem?.representedObject = folder.id
+        }
     }
 
     @objc private func clearFilter() {

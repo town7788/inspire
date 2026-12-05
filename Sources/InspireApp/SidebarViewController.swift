@@ -12,6 +12,10 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
     var onSelectSmartAlbum: ((String) -> Void)?
     /// 标签点击：只发标签名，筛选由主会话构造（含层级后代）后应用。
     var onSelectTag: ((String) -> Void)?
+    var onRenameSmartAlbum: ((String) -> Void)?
+    var onDeleteSmartAlbum: ((String) -> Void)?
+    /// 相册排序：offset = -1 上移 / +1 下移。
+    var onMoveSmartAlbum: ((String, Int) -> Void)?
     var onSelectFolder: ((String) -> Void)?
     var onSelectLibrary: (() -> Void)?
     var onDropItems: (([String], String) -> Void)?
@@ -381,10 +385,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
     private func makeFolderContextMenu(for event: NSEvent) -> NSMenu? {
         let point = outline.convert(event.locationInWindow, from: nil)
         let row = outline.row(at: point)
-        guard row >= 0,
-            let node = outline.item(atRow: row) as? NavNode,
-            case .folder(let folderID) = node.kind
-        else { return nil }
+        guard row >= 0, let node = outline.item(atRow: row) as? NavNode else { return nil }
+        if case .smartAlbum(let albumID) = node.kind {
+            return makeSmartAlbumContextMenu(albumID: albumID)
+        }
+        guard case .folder(let folderID) = node.kind else { return nil }
         let actions = ContextMenuPolicy.folderActions(isFolderRow: true)
         guard !actions.isEmpty else { return nil }
 
@@ -399,6 +404,47 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
             menu.addItem(item)
         }
         return menu
+    }
+
+    /// 智能相册行菜单：重命名 / 上移 / 下移 / 删除。顺序即侧栏顺序，改完立即刷新。
+    private func makeSmartAlbumContextMenu(albumID: String) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for (title, selector) in [
+            ("重命名…", #selector(smartAlbumRenameAction(_:))),
+            ("上移", #selector(smartAlbumMoveUpAction(_:))),
+            ("下移", #selector(smartAlbumMoveDownAction(_:))),
+            ("删除…", #selector(smartAlbumDeleteAction(_:))),
+        ] {
+            let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+            item.target = self
+            item.representedObject = albumID
+            menu.addItem(item)
+            if title == "删除…" {
+                menu.insertItem(.separator(), at: menu.numberOfItems - 1)
+            }
+        }
+        return menu
+    }
+
+    @objc private func smartAlbumRenameAction(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        onRenameSmartAlbum?(id)
+    }
+
+    @objc private func smartAlbumMoveUpAction(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        onMoveSmartAlbum?(id, -1)
+    }
+
+    @objc private func smartAlbumMoveDownAction(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        onMoveSmartAlbum?(id, 1)
+    }
+
+    @objc private func smartAlbumDeleteAction(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        onDeleteSmartAlbum?(id)
     }
 
     @objc private func folderContextAction(_ sender: NSMenuItem) {

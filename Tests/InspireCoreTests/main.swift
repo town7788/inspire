@@ -704,6 +704,12 @@ let tests: [RegisteredTest] = [
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
         try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
     },
+    RegisteredTest("SmartAlbumTests.testMoveReordersAlbumsAndPersists") {
+        try SmartAlbumTests().testMoveReordersAlbumsAndPersists()
+    },
+    RegisteredTest("SmartAlbumTests.testMoveUnknownAlbumThrows") {
+        try SmartAlbumTests().testMoveUnknownAlbumThrows()
+    },
     RegisteredTest("SidebarCountsTests.testTagCountsSkipsDeletedAndSortsByUsage") {
         try SidebarCountsTests().testTagCountsSkipsDeletedAndSortsByUsage()
     },

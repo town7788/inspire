@@ -592,6 +592,15 @@ final class MainViewController: NSViewController {
         sidebar.onSelectTag = { [weak self] tag in
             self?.applyTagFilter(tag)
         }
+        sidebar.onRenameSmartAlbum = { [weak self] albumID in
+            self?.renameSmartAlbum(id: albumID)
+        }
+        sidebar.onDeleteSmartAlbum = { [weak self] albumID in
+            self?.deleteSmartAlbum(id: albumID)
+        }
+        sidebar.onMoveSmartAlbum = { [weak self] albumID, offset in
+            self?.moveSmartAlbum(id: albumID, by: offset)
+        }
         sidebar.onDeleteFolder = { [weak self] folderID in
             self?.deleteFolder(id: folderID)
         }
@@ -1769,6 +1778,7 @@ final class MainViewController: NSViewController {
                 self?.promptSaveSmartAlbum(filter: filter)
             }
         }
+        filterPanel?.setFolders(env.folders)
         filterPanel?.present()
     }
 
@@ -2038,6 +2048,59 @@ final class MainViewController: NSViewController {
         } catch {
             NSLog("smart album apply failed for \(id): \(error)")
             statusLabel.stringValue = "智能相册应用失败: \(error)"
+        }
+    }
+
+    /// 智能相册重命名：与新建同样拒绝空名与重名（服务层抛错，这里只负责提示）。
+    private func renameSmartAlbum(id: String) {
+        guard let store = env.store else { return }
+        let service = SmartAlbumService(store: store)
+        guard let album = try? service.album(id: id) else { return }
+        let alert = NSAlert()
+        alert.messageText = "重命名智能相册"
+        let field = NSTextField(string: album.name)
+        field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
+        alert.accessoryView = field
+        alert.addButton(withTitle: "保存")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        do {
+            try service.rename(id: id, name: field.stringValue)
+            sidebar.reloadSmartAlbums()
+            statusLabel.stringValue = "已重命名智能相册"
+        } catch {
+            statusLabel.stringValue = "重命名失败：\(error)"
+        }
+    }
+
+    private func deleteSmartAlbum(id: String) {
+        guard let store = env.store else { return }
+        let service = SmartAlbumService(store: store)
+        guard let album = try? service.album(id: id) else { return }
+        let alert = NSAlert()
+        alert.messageText = "删除智能相册「\(album.name)」？"
+        alert.informativeText = "只删除这组筛选条件，素材本身不受影响。"
+        alert.addButton(withTitle: "删除")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        do {
+            try service.delete(id: id)
+            sidebar.reloadSmartAlbums()
+            statusLabel.stringValue = "已删除智能相册「\(album.name)」"
+        } catch {
+            statusLabel.stringValue = "删除失败：\(error)"
+        }
+    }
+
+    /// 相册顺序即侧栏顺序；到边界时服务层返回 false，这里给一句提示。
+    private func moveSmartAlbum(id: String, by offset: Int) {
+        guard let store = env.store else { return }
+        do {
+            let moved = try SmartAlbumService(store: store).move(id: id, by: offset)
+            sidebar.reloadSmartAlbums()
+            if !moved { statusLabel.stringValue = "已经在边界了" }
+        } catch {
+            statusLabel.stringValue = "移动失败：\(error)"
         }
     }
 
