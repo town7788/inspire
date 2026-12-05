@@ -171,6 +171,10 @@ itemMenu.addItem(
     withTitle: L10n.t("导出 XMP"), action: #selector(MainViewController.exportXMPAction(_:)),
     keyEquivalent: "")
 itemMenu.addItem(
+    withTitle: L10n.t("导出配色…"),
+    action: #selector(MainViewController.exportPaletteAction(_:)),
+    keyEquivalent: "")
+itemMenu.addItem(
     withTitle: L10n.t("从 XMP 导入…"), action: #selector(MainViewController.importXMPAction(_:)),
     keyEquivalent: "")
 itemMenu.addItem(

@@ -209,3 +209,12 @@
 
 /* v0.3.5 */
 "谓词「%@」→ %ld 项" = "Query “%@” → %ld items";
+
+/* v0.3.5 palette */
+"先选中一张素材" = "Select an item first";
+"这张素材还没有色板（等待缩略图管线生成）" = "No palette yet (waiting for the thumbnail pipeline)";
+"选择配色导出格式与位置" = "Choose palette format and location";
+"导出配色 %@" = "Exported palette %@";
+"配色导出失败: %@" = "Palette export failed: %@";
+"导出配色…" = "Export Palette…";
+"已导出配色 %@" = "Exported palette %@";

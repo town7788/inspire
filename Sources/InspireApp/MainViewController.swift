@@ -1984,6 +1984,45 @@ final class MainViewController: NSViewController {
 
     // MARK: - XMP 互操作（v0.3.0 S2）
 
+    /// 导出选中素材的主色板。ASE 给 Adobe 系，CSS 给前端，HEX 贴哪都能用。
+    @objc func exportPaletteAction(_ sender: Any?) {
+        guard let id = selectedIDs().first ?? content.currentSelection() else {
+            statusLabel.stringValue = L10n.t("先选中一张素材")
+            return
+        }
+        let colors = (env.inspire(id: id)?.palette10 ?? []).map(\.hex)
+        guard !colors.isEmpty else {
+            statusLabel.stringValue = L10n.t("这张素材还没有色板（等待缩略图管线生成）")
+            return
+        }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "palette.ase"
+        panel.canCreateDirectories = true
+        panel.message = L10n.t("选择配色导出格式与位置")
+        let formatPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+        for format in PaletteExportFormat.allCases {
+            formatPopUp.addItem(withTitle: format.displayName)
+            formatPopUp.lastItem?.representedObject = format.rawValue
+        }
+        panel.accessoryView = formatPopUp
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        let raw = formatPopUp.selectedItem?.representedObject as? String ?? "ase"
+        let format = PaletteExportFormat(rawValue: raw) ?? .ase
+        let target =
+            format == .ase
+            ? url : url.deletingPathExtension().appendingPathExtension(format.fileExtension)
+        do {
+            let data = try PaletteExport.export(colors, format: format, groupName: "Inspire")
+            try data.write(to: target, options: .atomic)
+            statusLabel.stringValue = String(
+                format: L10n.t("已导出配色 %@"), target.lastPathComponent)
+        } catch {
+            statusLabel.stringValue = String(
+                format: L10n.t("配色导出失败: %@"), String(describing: error))
+        }
+    }
+
     @objc func exportXMPAction(_ sender: Any?) {
         let ids = selectedIDs()
         guard !ids.isEmpty, let store = env.store else { return }

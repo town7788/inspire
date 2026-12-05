@@ -704,6 +704,24 @@ let tests: [RegisteredTest] = [
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
         try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
     },
+    RegisteredTest("PaletteExportTests.testRGBParsingNormalizesShorthandAndCase") {
+        try PaletteExportTests().testRGBParsingNormalizesShorthandAndCase()
+    },
+    RegisteredTest("PaletteExportTests.testHexListIsOnePerLineAndNormalized") {
+        try PaletteExportTests().testHexListIsOnePerLineAndNormalized()
+    },
+    RegisteredTest("PaletteExportTests.testCSSUsesNumberedCustomProperties") {
+        try PaletteExportTests().testCSSUsesNumberedCustomProperties()
+    },
+    RegisteredTest("PaletteExportTests.testEmptyPaletteThrows") {
+        try PaletteExportTests().testEmptyPaletteThrows()
+    },
+    RegisteredTest("PaletteExportTests.testASEHeaderAndBlockCount") {
+        try PaletteExportTests().testASEHeaderAndBlockCount()
+    },
+    RegisteredTest("PaletteExportTests.testExportDispatchesByFormat") {
+        try PaletteExportTests().testExportDispatchesByFormat()
+    },
     RegisteredTest("SearchQueryTests.testConjunctionParsesMultipleDimensions") {
         try SearchQueryTests().testConjunctionParsesMultipleDimensions()
     },
