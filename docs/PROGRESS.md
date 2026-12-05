@@ -28,7 +28,7 @@
 | v0.2.0–0.2.1 | 插件体系：通用 `.inspireplugin`、四型运行器（Window/Inspector/Format/Background）、写 API 门禁、URL 安装与更新检查 | 366 |
 | v0.2.2 | 应用图标、未签名 DMG 脚本、README、Apache-2.0 LICENSE、版本号参数化 | 366 |
 
-验收命令：`swift run TestMain`（366 条，约 40s）；`INSPIRE_PERF=1` 追加 5 万基准（约 3 分钟）。
+验收命令：`swift run TestMain`（406 条，约 40s）；`INSPIRE_PERF=1` 追加 5 万基准（约 3 分钟）。
 
 ## 三、关键架构决策
 
@@ -86,15 +86,17 @@
 
 语义模型：`siglip2-vision-b16-224`（`onnx-community/siglip2-base-patch16-224-ONNX`，底层 Apache-2.0，sha256 已钉版）。
 
-## 七之二、发布状态（2026-12-02）
+## 七之二、发布状态（2026-12-05 更新）
 
 | 项 | 值 |
 |---|---|
 | 仓库 | https://github.com/town7788/inspire（public） |
-| 提交 | `bef6d1f` 单提交起点（旧历史与旧分支保留本地，未推送） |
-| 发行 | Release `v0.2.0`，资产 `Inspire-0.2.0-unsigned.dmg`（约 12MB，未签名） |
+| 分支 | `release` 跟踪 `origin/main`；本地 `feature/*` 历史未推送 |
+| 最新发行 | `v0.3.0`（`dac4198`）https://github.com/town7788/inspire/releases/tag/v0.3.0 |
+| 发行资产 | `Inspire-0.3.0-unsigned.dmg`（13 MB，macOS 14+，含 ONNX）；`Inspire-Legacy-0.3.0-unsigned.dmg`（3.7 MB，通用二进制 x86_64 10.15 / arm64 11.0，不含本地推理） |
+| 历史发行 | `v0.2.0`，资产 `Inspire-0.2.0-unsigned.dmg`（约 12MB） |
 | 许可 | Apache-2.0（LICENSE 已随仓库） |
-| 已知待补 | 仓库 Topics 为空（可选）；正式签名与公证待开发者账号；演示截图未附图 |
+| 已知待补 | 仓库 Topics 为空（可选）；正式签名与公证待开发者账号；演示截图未附图；legacy 版 Catalina 实机未验证 |
 
 发布流程（可复用）：
 
@@ -108,7 +110,7 @@ gh release create v<ver> build/Inspire-<ver>-unsigned.dmg --title "..." --notes 
 
 ```bash
 swift build                          # 构建
-swift run TestMain                   # 全量测试（403 条）
+swift run TestMain                   # 全量测试（406 条）
 INSPIRE_PERF=1 swift run TestMain    # 追加大库性能基准
 bash scripts/make-app.sh             # 产出 build/Inspire.app（含 ONNX + 签名）
 bash scripts/make-dmg.sh             # 产出未签名 DMG
