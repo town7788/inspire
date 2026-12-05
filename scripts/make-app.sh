@@ -15,6 +15,14 @@ if ! INSPIRE_ONNX=1 swift build -c release --target InspireApp; then
     exit 1
 fi
 
+# 架构闸门：本项目只支持 Apple Silicon（M 系列）。产出若含 x86_64 切片
+# （例如误用了旧的多架构构建或改了 target），直接拒绝出包，免得把 Intel 包发出去。
+archs="$(lipo -archs .build/release/InspireApp 2>/dev/null || echo unknown)"
+if [ "$archs" != "arm64" ]; then
+    echo "error: 构建产物架构为 '$archs'，本项目仅支持 Apple Silicon（arm64）。" >&2
+    exit 1
+fi
+
 # 静态链接校验：二进制里没有 ORT 符号说明又降级了，直接拒绝出包。
 # 用 grep -c 而非 grep -q：后者命中即退出会让 nm 吃 SIGPIPE，pipefail 下误判失败。
 onnx_symbols="$(nm -gU .build/release/InspireApp 2>/dev/null | grep -c "ORT" || true)"

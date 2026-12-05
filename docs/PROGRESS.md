@@ -96,7 +96,8 @@
 | 发行资产 | `Inspire-0.3.0-unsigned.dmg`（13 MB，macOS 14+，含 ONNX）；`Inspire-Legacy-0.3.0-unsigned.dmg`（3.7 MB，通用二进制 x86_64 10.15 / arm64 11.0，不含本地推理） |
 | 历史发行 | `v0.2.0`，资产 `Inspire-0.2.0-unsigned.dmg`（约 12MB） |
 | 许可 | Apache-2.0（LICENSE 已随仓库） |
-| 已知待补 | 仓库 Topics 为空（可选）；正式签名与公证待开发者账号；演示截图未附图；legacy 版 Catalina 实机未验证 |
+| 已知待补 | 仓库 Topics 为空（可选）；正式签名与公证待开发者账号；演示截图未附图 |
+| 兼容性 | **v0.3.3 起放弃 macOS 10.x / 11–13，且仅支持 Apple Silicon**：legacy 通用二进制与 `INSPIRE_LEGACY` 分支已移除；`make-app.sh` 增加架构闸门，产物非 arm64 单切片即拒绝出包 |
 
 发布流程（可复用）：
 

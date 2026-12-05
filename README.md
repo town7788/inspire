@@ -47,7 +47,9 @@ Swift 6 + AppKit 真原生，Apple Silicon 专属，**素材原件只读**、SHA
 ## 系统要求
 
 - macOS 14 Sonoma 或更高
-- Apple Silicon（arm64）
+- **仅 Apple Silicon（M1 及后续芯片）**：产物为 arm64 单架构，Intel Mac 不支持
+
+（v0.3.3 起不再提供 macOS 10.x / 11–13 的兼容构建，也不再产出通用二进制。）
 
 ## 安装（未签名 DMG）
 

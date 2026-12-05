@@ -29,20 +29,9 @@ enum SymbolImage {
 extension NSSavePanel {
     /// 类型过滤：11+ 走 UTI，Catalina 走扩展名。
     /// 目录是否可选由 `canChooseDirectories` 决定，这里只约束文件类型。
-    /// 旧接口在 12.0 被弃用且无法用运行期判断兜住（废弃 API 不能出现在新目标的构建里），
-    /// 所以这条回落只在 legacy 构建中编译。
     func applyAllowedTypes(fileExtensions: [String], includeDirectories: Bool) {
-        #if INSPIRE_LEGACY
-            if #available(macOS 11.0, *) {
-                applyContentTypeFilter(
-                    fileExtensions: fileExtensions, includeDirectories: includeDirectories)
-            } else {
-                allowedFileTypes = fileExtensions
-            }
-        #else
-            applyContentTypeFilter(
-                fileExtensions: fileExtensions, includeDirectories: includeDirectories)
-        #endif
+        applyContentTypeFilter(
+            fileExtensions: fileExtensions, includeDirectories: includeDirectories)
     }
 
     @available(macOS 11.0, *)
