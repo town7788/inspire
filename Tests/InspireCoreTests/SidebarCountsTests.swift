@@ -85,4 +85,19 @@ final class SidebarCountsTests {
         expectEqual(recent.first?.id, "id\(SidebarCounts.recentLimit + 4)")
         expectFalse(recent.contains { $0.isDeleted })
     }
+
+    func testTagCountsSkipsDeletedAndSortsByUsage() throws {
+        let items = [
+            makeItem(id: "a", tags: ["字体", "海报"]),
+            makeItem(id: "b", tags: ["字体"]),
+            makeItem(id: "c", tags: ["字体", ""]),
+            makeItem(id: "d", tags: ["滤镜"], isDeleted: true),
+        ]
+        let counts = SidebarCounts.tagCounts(items: items)
+        expectEqual(counts.count, 2, "deleted items and empty tags must be ignored")
+        expectEqual(counts[0].tag, "字体")
+        expectEqual(counts[0].count, 3)
+        expectEqual(counts[1].tag, "海报")
+        expectEqual(counts[1].count, 1)
+    }
 }

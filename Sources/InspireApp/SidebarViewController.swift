@@ -10,6 +10,8 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
     var onSelectSmart: ((SmartViewKind) -> Void)?
     /// 智能相册点击：只发 id，筛选由主会话查 `SmartAlbumService.album(id:)` 后应用。
     var onSelectSmartAlbum: ((String) -> Void)?
+    /// 标签点击：只发标签名，筛选由主会话构造（含层级后代）后应用。
+    var onSelectTag: ((String) -> Void)?
     var onSelectFolder: ((String) -> Void)?
     var onSelectLibrary: (() -> Void)?
     var onDropItems: (([String], String) -> Void)?
@@ -29,6 +31,8 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
             case folder(id: String)
             case smartAlbumsHeader
             case smartAlbum(id: String)
+            case tagsHeader
+            case tag(name: String)
         }
 
         let kind: Kind
@@ -48,6 +52,10 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
     private var childrenMap: [ObjectIdentifier: [NavNode]] = [:]
     private var expandedFolderIDs: Set<String> = []
     private var smartAlbumsHeaderNode: NavNode?
+    private var tagsHeaderNode: NavNode?
+    private var tagCounts: [String: Int] = [:]
+    /// 侧栏最多列出的标签数：标签动辄上千，全铺开既滚不动也没人看。
+    static let tagListLimit = 300
     /// 全库口径计数（`SidebarCounts.compute` 一次算出）：行渲染只查表，不逐行过滤。
     private var counts: [String: Int] = [:]
     /// 前进/后退回放时防止「同步选中态」反过来再触发一次视图切换。
@@ -98,11 +106,16 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
     func reload() {
         rebuildTree()
         counts = SidebarCounts.compute(items: env.items, folders: env.folders)
+        tagCounts = Dictionary(
+            uniqueKeysWithValues: SidebarCounts.tagCounts(items: env.items).map {
+                ($0.tag, $0.count)
+            })
         outline.reloadData()
         for kind in SmartViewKind.allCases {
             if let n = smartNodes[kind] { outline.expandItem(n) }
         }
         if let header = smartAlbumsHeaderNode { outline.expandItem(header) }
+        if let header = tagsHeaderNode { outline.expandItem(header) }
         for id in expandedFolderIDs {
             if let n = folderNodes[id] { outline.expandItem(n) }
         }
@@ -185,6 +198,18 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
             return node
         }
         childrenMap[ObjectIdentifier(albumsHeader)] = albumNodes
+
+        let tagsHeader = NavNode(kind: .tagsHeader, title: "标签")
+        tagsHeaderNode = tagsHeader
+        roots.append(tagsHeader)
+        let tagNodes = SidebarCounts.tagCounts(items: env.items)
+            .prefix(Self.tagListLimit)
+            .map { entry -> NavNode in
+                let node = NavNode(kind: .tag(name: entry.tag), title: entry.tag)
+                node.depth = 1
+                return node
+            }
+        childrenMap[ObjectIdentifier(tagsHeader)] = tagNodes
     }
 
     // MARK: - Data source
@@ -204,11 +229,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         switch node.kind {
         case .library:
             return true
-        case .foldersHeader, .smartAlbumsHeader:
+        case .foldersHeader, .smartAlbumsHeader, .tagsHeader:
             return !(childrenMap[ObjectIdentifier(node)] ?? []).isEmpty
         case .folder:
             return !(childrenMap[ObjectIdentifier(node)] ?? []).isEmpty
-        case .smart, .smartAlbum:
+        case .smart, .smartAlbum, .tag:
             return false
         }
     }
@@ -254,9 +279,10 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         switch node.kind {
         case .library: prefix = "▸ "
         case .smart: prefix = "◈ "
-        case .foldersHeader, .smartAlbumsHeader: prefix = "▾ "
+        case .foldersHeader, .smartAlbumsHeader, .tagsHeader: prefix = "▾ "
         case .folder: prefix = "▸ "
         case .smartAlbum: prefix = "◇ "
+        case .tag: prefix = "# "
         }
         cell.textField?.stringValue = prefix + node.title
         cell.textField?.font = .systemFont(ofSize: 13)
@@ -283,7 +309,9 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
             return counts[kind.countsKey]
         case .folder(let id):
             return counts[id]
-        case .library, .foldersHeader, .smartAlbumsHeader, .smartAlbum:
+        case .tag(let name):
+            return tagCounts[name]
+        case .library, .foldersHeader, .smartAlbumsHeader, .smartAlbum, .tagsHeader:
             return nil
         }
     }
@@ -302,7 +330,9 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
             onSelectFolder?(id)
         case .smartAlbum(let id):
             onSelectSmartAlbum?(id)
-        case .foldersHeader, .smartAlbumsHeader:
+        case .tag(let name):
+            onSelectTag?(name)
+        case .foldersHeader, .smartAlbumsHeader, .tagsHeader:
             break
         }
     }

@@ -589,6 +589,9 @@ final class MainViewController: NSViewController {
         sidebar.onSelectSmartAlbum = { [weak self] albumID in
             self?.applySmartAlbum(id: albumID)
         }
+        sidebar.onSelectTag = { [weak self] tag in
+            self?.applyTagFilter(tag)
+        }
         sidebar.onDeleteFolder = { [weak self] folderID in
             self?.deleteFolder(id: folderID)
         }
@@ -2035,6 +2038,29 @@ final class MainViewController: NSViewController {
         } catch {
             NSLog("smart album apply failed for \(id): \(error)")
             statusLabel.stringValue = "智能相册应用失败: \(error)"
+        }
+    }
+
+    /// 侧栏标签点击：筛出全部带该标签的素材（层级后代一并命中）。
+    /// 不走 `sidebar.select(...)`：用户点的就是标签行，把选中态挪到「全部」会让人以为筛错了。
+    private func applyTagFilter(_ tag: String) {
+        guard let search = env.search else { return }
+        var filter = ItemFilter()
+        filter.tagsAll = [tag]
+        filter.includeTagDescendants = true
+        do {
+            let ids = try search.filter(filter)
+            activeSmart = .all
+            activeFolderID = nil
+            activeSearchIDs = nil
+            activeColorIDs = nil
+            activeFilterIDs = ids
+            refreshContent()
+            recordLocation()
+            statusLabel.stringValue = "标签「\(tag)」→ \(ids.count) 项"
+        } catch {
+            NSLog("tag filter failed for \(tag): \(error)")
+            statusLabel.stringValue = "按标签筛选失败: \(error)"
         }
     }
 

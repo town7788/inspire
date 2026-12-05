@@ -65,6 +65,23 @@ public enum SidebarCounts {
         return counts
     }
 
+    /// 标签计数：未删除素材上的标签使用次数，按次数降序、同次数按名称升序。
+    /// 侧栏「标签」分区与点击筛选共用这一口径，避免两处各算一套。
+    public static func tagCounts(items: [ItemMetadata]) -> [(tag: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for item in items where !item.isDeleted {
+            for tag in item.tags where !tag.isEmpty {
+                counts[tag, default: 0] += 1
+            }
+        }
+        return counts
+            .map { (tag: $0.key, count: $0.value) }
+            .sorted { lhs, rhs in
+                if lhs.count != rhs.count { return lhs.count > rhs.count }
+                return lhs.tag.localizedStandardCompare(rhs.tag) == .orderedAscending
+            }
+    }
+
     /// 「最近使用」视图的数据源：未删除，mtime 降序，取前 limit。
     public static func recentItems(_ items: [ItemMetadata], limit: Int = recentLimit)
         -> [ItemMetadata]

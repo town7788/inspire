@@ -704,6 +704,9 @@ let tests: [RegisteredTest] = [
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
         try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
     },
+    RegisteredTest("SidebarCountsTests.testTagCountsSkipsDeletedAndSortsByUsage") {
+        try SidebarCountsTests().testTagCountsSkipsDeletedAndSortsByUsage()
+    },
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLRejectsUnknownFileName") {
         try ModelBundleManagerTests().testInstalledFileURLRejectsUnknownFileName()
     },
