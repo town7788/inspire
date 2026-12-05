@@ -6,6 +6,16 @@ Swift 6 + AppKit 真原生，Apple Silicon 专属，**素材原件只读**、SHA
 
 ---
 
+## 最近更新（v0.3.7）
+
+- **窗口可自由缩放**：修复「只能左右拉、全屏上下黑边」（三栏冗余等高约束与 NSSplitView 打架）。
+- **搜索覆盖标签**：以前搜「海报」永远 0 命中——全文索引不含标签，现在补上标签子串匹配。
+- **颜色筛选更准**：要求「色差 ≤ 0.06 且该色占比 ≥ 2%」，并按占比降序排列，越接近目标色越靠前。
+- **Quick Look 预览**：访达里选中素材按空格即可预览（首次需激活，见下文）。
+- **重复合并三态**：查重窗可标记「保留 / 真重复 / 误报」，合并时把标签与星级并入保留项，再软删，可撤销。
+- **搜索谓词**：搜索框直接写 `tag:海报 size:>1MB -ext:gif`、`tag:红 | tag:蓝`。
+- **配色板导出**：HEX / CSS 变量 / Adobe ASE 三种格式。
+
 ## 功能
 
 **素材库与导入**
@@ -43,6 +53,16 @@ Swift 6 + AppKit 真原生，Apple Silicon 专属，**素材原件只读**、SHA
 **其他**：窗口置顶开关、黑白预览、分场景空态文案、偏好设置
 
 ---
+
+## Quick Look 预览扩展
+
+安装后首次需要在终端跑一次，让系统收录扩展（自签应用必需）：
+
+```bash
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Inspire.app
+```
+
+必要时再重启一次「访达」。
 
 ## 系统要求
 
