@@ -189,6 +189,9 @@ public final class PluginRemoteInstaller: @unchecked Sendable {
     }
 
     private func stream(_ url: URL, to package: URL) async throws {
+        guard #available(macOS 12.0, *) else {
+            throw PluginRemoteError.unsupportedPackage(PlatformGate.requiresMacOS12)
+        }
         let session = URLSession(configuration: sessionConfiguration)
         defer { session.finishTasksAndInvalidate() }
 

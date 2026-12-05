@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 
 public enum Thumbnailer {
     /// 生成最长边 `maxSize` 的 PNG 缩略图（默认 256px）。
@@ -23,7 +22,7 @@ public enum Thumbnailer {
 
     public static func writePNG(_ image: CGImage, to url: URL) throws {
         guard let dest = CGImageDestinationCreateWithURL(
-            url as CFURL, UTType.png.identifier as CFString, 1, nil)
+            url as CFURL, TypeIdentifier.png as CFString, 1, nil)
         else { throw ThumbnailError.encodeFailed(url.lastPathComponent) }
         CGImageDestinationAddImage(dest, image, nil)
         guard CGImageDestinationFinalize(dest) else {

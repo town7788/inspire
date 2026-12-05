@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 
 public enum ExportFormat: String, CaseIterable, Sendable {
     case original
@@ -27,12 +26,12 @@ public enum ExportFormat: String, CaseIterable, Sendable {
         }
     }
 
-    var utType: UTType? {
+    var typeIdentifier: String? {
         switch self {
         case .original: nil
-        case .png: .png
-        case .jpeg: .jpeg
-        case .webp: .webP
+        case .png: TypeIdentifier.png
+        case .jpeg: TypeIdentifier.jpeg
+        case .webp: TypeIdentifier.webP
         }
     }
 }
@@ -61,9 +60,9 @@ public enum ImageExporter {
     /// WebP 编码依赖系统 ImageIO 是否注册了该目标类型；本机不具备时明确报不支持，
     /// 不静默产出损坏文件。
     public static func isFormatSupported(_ format: ExportFormat) -> Bool {
-        guard let type = format.utType else { return true }
+        guard let type = format.typeIdentifier else { return true }
         let identifiers = (CGImageDestinationCopyTypeIdentifiers() as? [String]) ?? []
-        return identifiers.contains(type.identifier)
+        return identifiers.contains(type)
     }
 
     @discardableResult
@@ -86,7 +85,7 @@ public enum ImageExporter {
             }
         }
 
-        guard let type = format.utType, isFormatSupported(format) else {
+        guard let type = format.typeIdentifier, isFormatSupported(format) else {
             throw ImageExportError.unsupportedFormat(format.title)
         }
         guard let imageSource = CGImageSourceCreateWithURL(source as CFURL, nil),
@@ -105,7 +104,7 @@ public enum ImageExporter {
         }
         guard
             let destination = CGImageDestinationCreateWithURL(
-                dest as CFURL, type.identifier as CFString, 1, nil)
+                dest as CFURL, type as CFString, 1, nil)
         else {
             throw ImageExportError.encodeFailed("destination \(dest.lastPathComponent)")
         }

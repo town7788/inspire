@@ -8,30 +8,30 @@ import InspireCore
 final class ThumbnailCache {
     static let shared = ThumbnailCache()
 
-    private let scheduler = ThumbnailScheduler<NSImage> { image in
-        Int(image.size.width * image.size.height * 4)
+    private let scheduler = ThumbnailScheduler<ImageBox> { box in
+        Int(box.image.size.width * box.image.size.height * 4)
     }
 
     private init() {}
 
     /// 同步取缓存；禁止在滚动路径触发磁盘 IO。
     func cached(id: String) -> NSImage? {
-        scheduler.cached(id: id)
+        scheduler.cached(id: id)?.image
     }
 
     func request(id: String, store: LibraryStore, completion: @escaping (NSImage?) -> Void) {
         let ref = LibraryStoreRef(store)
         scheduler.request(
             id: id,
-            load: { Self.decode(id: $0, store: ref) },
-            completion: completion)
+            load: { Self.decode(id: $0, store: ref).map(ImageBox.init) },
+            completion: { box in completion(box?.image) })
     }
 
     /// 可视区预取：无回调，只灌缓存。
     func prefetch(ids: [String], store: LibraryStore) {
         guard !ids.isEmpty else { return }
         let ref = LibraryStoreRef(store)
-        scheduler.prefetch(ids: ids) { Self.decode(id: $0, store: ref) }
+        scheduler.prefetch(ids: ids) { Self.decode(id: $0, store: ref).map(ImageBox.init) }
     }
 
     /// 离屏取消：丢弃待发回调；未开跑的解码跳过 IO。

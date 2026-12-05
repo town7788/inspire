@@ -110,7 +110,7 @@ struct LocalModelSmokeTests {
     static func isBlockedDownload(_ error: ModelDownloadError) -> Bool {
         switch error {
         case .network, .httpStatus: return true
-        case .hashMismatch, .sizeMismatch, .pathTraversal, .io: return false
+        case .hashMismatch, .sizeMismatch, .pathTraversal, .io, .osUnsupported: return false
         }
     }
 

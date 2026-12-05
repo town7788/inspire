@@ -394,7 +394,7 @@ final class PluginCenterController: NSWindowController, NSWindowDelegate,
     }
 
     private static func fallbackIcon() -> NSImage {
-        NSImage(systemSymbolName: "puzzlepiece.extension", accessibilityDescription: "插件")
+        SymbolImage.named("puzzlepiece.extension")
             ?? NSImage(size: NSSize(width: 64, height: 64))
     }
 
@@ -419,13 +419,8 @@ final class PluginCenterController: NSWindowController, NSWindowDelegate,
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
-        // 两种包扩展名没有注册的 UTI，靠动态类型匹配（与 .librarypack 同款做法）。
-        var allowed: [UTType] = []
-        for ext in ["inspireplugin"] {
-            if let type = UTType(filenameExtension: ext) { allowed.append(type) }
-        }
-        allowed.append(.zip)
-        panel.allowedContentTypes = allowed
+        // 包扩展名没有注册的 UTI，靠扩展名过滤（与 .librarypack 同款做法）。
+        panel.applyAllowedTypes(fileExtensions: ["inspireplugin"], includeDirectories: false)
         panel.message = "选择插件包（.inspireplugin / .zip）"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         install(package: url)

@@ -124,12 +124,8 @@ final class ItemCell: NSCollectionViewItem {
         hoverBadge.isHidden = true
         hoverBadge.translatesAutoresizingMaskIntoConstraints = false
 
-        let symbolConfig = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
-        hoverBadgeIcon.image =
-            NSImage(
-                systemSymbolName: GridAppearance.hoverBadgeSymbol,
-                accessibilityDescription: "打开详情"
-            )?.withSymbolConfiguration(symbolConfig)
+        hoverBadgeIcon.image = SymbolImage.named(
+            GridAppearance.hoverBadgeSymbol, pointSize: 10, weight: .semibold)
         hoverBadgeIcon.contentTintColor = .white
         hoverBadgeIcon.translatesAutoresizingMaskIntoConstraints = false
         hoverBadge.addSubview(hoverBadgeIcon)

@@ -181,7 +181,7 @@ final class MainViewController: NSViewController {
         ] {
             let button = NSButton(title: title, target: self, action: action)
             button.bezelStyle = .texturedRounded
-            if let img = NSImage(systemSymbolName: symbol, accessibilityDescription: title) {
+            if let img = SymbolImage.named(symbol) {
                 button.image = img
                 button.imagePosition = .imageLeading
             }
@@ -210,7 +210,8 @@ final class MainViewController: NSViewController {
             root.widthAnchor.constraint(greaterThanOrEqualToConstant: 960),
             root.heightAnchor.constraint(greaterThanOrEqualToConstant: 560),
             // fullSizeContentView 下根视图顶部落在标题栏后面，动作栏必须贴安全区顶部。
-            actionBar.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor),
+            actionBar.topAnchor.constraint(
+                equalTo: root.titleBarSafeTop, constant: root.titleBarSafeTopInset),
             actionBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             actionBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             actionBar.heightAnchor.constraint(equalToConstant: 46),
@@ -265,8 +266,7 @@ final class MainViewController: NSViewController {
         batchActionButton.bezelStyle = .texturedRounded
         batchActionButton.controlSize = .small
         batchActionButton.font = .systemFont(ofSize: 11)
-        batchActionButton.image = NSImage(
-            systemSymbolName: "ellipsis.circle", accessibilityDescription: "批量操作")
+        batchActionButton.image = SymbolImage.named("ellipsis.circle")
         batchActionButton.imagePosition = .imageLeading
         batchActionButton.target = self
         batchActionButton.action = #selector(showBatchActionMenu(_:))
@@ -308,12 +308,18 @@ final class MainViewController: NSViewController {
             (forwardButton, "chevron.right", "前进", #selector(navigateForward(_:))),
         ] {
             button.bezelStyle = .texturedRounded
-            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tooltip)
-            button.title = ""
+            if let image = SymbolImage.named(symbol) {
+                button.image = image
+                button.title = ""
+            } else {
+                button.title = tooltip
+            }
             button.target = self
             button.action = action
             button.toolTip = tooltip
-            button.widthAnchor.constraint(equalToConstant: 28).isActive = true
+            button.widthAnchor.constraint(
+                equalToConstant: button.image == nil ? 52 : 28
+            ).isActive = true
         }
 
         breadcrumbLabel.font = .systemFont(ofSize: 12)
@@ -359,8 +365,7 @@ final class MainViewController: NSViewController {
     private func makeLayoutButton() -> NSButton {
         layoutButton.title = "布局"
         layoutButton.bezelStyle = .texturedRounded
-        layoutButton.image = NSImage(
-            systemSymbolName: "rectangle.3.group", accessibilityDescription: "布局")
+        layoutButton.image = SymbolImage.named("rectangle.3.group")
         layoutButton.imagePosition = .imageLeading
         layoutButton.font = .systemFont(ofSize: 12)
         layoutButton.target = self
@@ -1507,12 +1512,7 @@ final class MainViewController: NSViewController {
         panel.canCreateDirectories = false
         // .library 是目录（public.folder 放行一切目录，由迁移器校验真伪）；
         // .librarypack 是文件，按扩展名动态 UTI 过滤。
-        var allowed: [UTType] = [.folder]
-        if let packType = UTType(filenameExtension: "librarypack") {
-            allowed.append(packType)
-        }
-        allowed.append(.zip)
-        panel.allowedContentTypes = allowed
+        panel.applyAllowedTypes(fileExtensions: ["librarypack"], includeDirectories: true)
         panel.message = "选择素材库（.library）或素材包（.librarypack / .zip）"
         guard panel.runModal() == .OK, let source = panel.url else { return }
 

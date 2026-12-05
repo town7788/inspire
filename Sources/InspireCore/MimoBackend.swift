@@ -113,6 +113,7 @@ public enum MimoBackendError: Error, Equatable, CustomStringConvertible {
     case invalidJSON(String)
     case missingMessageContent
     case invalidImageData(String)
+    case osUnsupported(String)
 
     public var description: String {
         switch self {
@@ -122,6 +123,7 @@ public enum MimoBackendError: Error, Equatable, CustomStringConvertible {
         case .invalidJSON(let detail): "Invalid JSON: \(detail)"
         case .missingMessageContent: "Response missing message content"
         case .invalidImageData(let detail): "Image encode failed: \(detail)"
+        case .osUnsupported(let what): "Cloud tagging unsupported: \(what)"
         }
     }
 }
@@ -405,6 +407,9 @@ public struct MimoBackend: AIVisionBackend {
     }
 
     public func analyze(imageURL: URL) async throws -> AIAnalysis {
+        guard #available(macOS 12.0, *) else {
+            throw MimoBackendError.osUnsupported(PlatformGate.requiresMacOS12)
+        }
         guard let apiKey = try keychain.getSecret(account: MimoRequestBuilder.apiKeyAccount),
             !apiKey.isEmpty
         else {

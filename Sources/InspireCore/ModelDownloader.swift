@@ -22,6 +22,7 @@ public enum ModelDownloadError: Error, Equatable, CustomStringConvertible {
     case network(String)
     case io(String)
     case pathTraversal(String)
+    case osUnsupported(String)
 
     public var description: String {
         switch self {
@@ -33,6 +34,7 @@ public enum ModelDownloadError: Error, Equatable, CustomStringConvertible {
         case .network(let what): "Network failed: \(what)"
         case .io(let what): "Download I/O failed: \(what)"
         case .pathTraversal(let p): "Path escapes staging root: \(p)"
+        case .osUnsupported(let what): "Download unsupported: \(what)"
         }
     }
 }
@@ -120,7 +122,7 @@ extension ModelBundleManager {
         switch e {
         // 内容寻址（清单钉 sha256）下重下拿到的还是同一份字节，哈希/尺寸不符
         // 重试无意义；IO/路径错同理确定性。
-        case .hashMismatch, .sizeMismatch, .io, .pathTraversal: return false
+        case .hashMismatch, .sizeMismatch, .io, .pathTraversal, .osUnsupported: return false
         case .httpStatus, .network: return true
         }
     }
@@ -131,6 +133,9 @@ extension ModelBundleManager {
         base: String,
         progress: (@Sendable (ModelDownloadProgress) -> Void)?
     ) async throws {
+        guard #available(macOS 12.0, *) else {
+            throw ModelDownloadError.osUnsupported(PlatformGate.requiresMacOS12)
+        }
         let stagingInstall = ModelInstallation(bundle: entry, rootURL: staging)
         let totalBytes = entry.files.reduce(Int64(0)) { $0 + Int64($1.size) }
         let session = URLSession(configuration: sessionConfiguration)

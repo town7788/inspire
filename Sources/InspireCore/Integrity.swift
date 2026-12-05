@@ -8,7 +8,7 @@ public enum Integrity {
         defer { try? handle.close() }
         var hasher = SHA256()
         while true {
-            let chunk = try handle.read(upToCount: 1024 * 1024) ?? Data()
+            let chunk = handle.readData(ofLength: 1024 * 1024)
             if chunk.isEmpty { break }
             hasher.update(data: chunk)
         }
