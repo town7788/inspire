@@ -450,7 +450,7 @@ final class MainViewController: NSViewController {
 
     private func persistCellWidth() {
         UserDefaults.standard.set(Double(cellWidth), forKey: Self.cellWidthKey)
-        statusLabel.stringValue = "缩略图 \(Int(cellWidth.rounded())) pt"
+        statusLabel.stringValue = String(format: L10n.t("缩略图 %ld pt"), Int(cellWidth.rounded()))
     }
 
     private func scheduleCellWidthSettle() {
@@ -514,7 +514,8 @@ final class MainViewController: NSViewController {
             smart: activeFolderID == nil ? location.smart : nil, folderID: activeFolderID)
         isReplayingHistory = false
         updateNavigationState()
-        statusLabel.stringValue = "\(currentViewName) · \(content.visibleItems.count) 项"
+        statusLabel.stringValue = String(
+            format: L10n.t("%@ · %ld 项"), currentViewName, content.visibleItems.count)
     }
 
     // MARK: - Wiring
@@ -669,7 +670,7 @@ final class MainViewController: NSViewController {
         }
 
         content.setItems(base)
-        statusLabel.stringValue = "\(base.count) 项"
+        statusLabel.stringValue = String(format: L10n.t("%ld 项"), base.count)
         updateNavigationState()
         updateBatchBar()
     }
@@ -959,7 +960,7 @@ final class MainViewController: NSViewController {
             }
         }
         if failed > 0 {
-            statusLabel.stringValue = "\(failed) 项原件缺失"
+            statusLabel.stringValue = String(format: L10n.t("%ld 项原件缺失"), failed)
         }
         return urls
     }
@@ -1008,7 +1009,7 @@ final class MainViewController: NSViewController {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.writeObjects(images)
-        statusLabel.stringValue = "已拷贝 \(images.count) 张图片"
+        statusLabel.stringValue = String(format: L10n.t("已拷贝 %ld 张图片"), images.count)
     }
 
     /// 创建副本：与导入判重相反，用户明确要求复制时不跳过（见 ItemDuplicator）。
@@ -1145,7 +1146,7 @@ final class MainViewController: NSViewController {
             do {
                 // 目标已存在时走「临时件 + 原子替换」：先删后拷一旦拷失败，用户原有文件也丢了。
                 let written = try AtomicFileCopy.replacing(dest, with: first)
-                statusLabel.stringValue = "已导出 \(written.lastPathComponent)"
+                statusLabel.stringValue = String(format: L10n.t("已导出 %@"), written.lastPathComponent)
             } catch {
                 presentOrganizeFailure("导出原件", error)
             }
@@ -1297,7 +1298,7 @@ final class MainViewController: NSViewController {
             host.onClose = { [weak self] in self?.formatPluginHost = nil }
             formatPluginHost = host
             host.open(store: plugins, record: record, fileURL: fileURL)
-            statusLabel.stringValue = "用插件打开：\(record.manifest.name)"
+            statusLabel.stringValue = String(format: L10n.t("用插件打开：%@"), record.manifest.name)
             return true
         } catch {
             NSLog("format plugin open failed for \(id): \(error)")
@@ -1433,7 +1434,7 @@ final class MainViewController: NSViewController {
                     return
                 }
                 Task { @MainActor in
-                    self?.statusLabel.stringValue = "导入中 \(n)/\(total)"
+                    self?.statusLabel.stringValue = String(format: L10n.t("导入中 %ld/%ld"), n, total)
                 }
             }
             DispatchQueue.main.async {
@@ -1564,7 +1565,7 @@ final class MainViewController: NSViewController {
                     guard percentGate.shouldEmit(percent: percent, isFinal: n == total)
                     else { return }
                     Task { @MainActor in
-                        self?.statusLabel.stringValue = "素材库迁移中 \(n)/\(total)"
+                        self?.statusLabel.stringValue = String(format: L10n.t("素材库迁移中 %ld/%ld"), n, total)
                     }
                 }
                 if isPack {
@@ -1585,7 +1586,8 @@ final class MainViewController: NSViewController {
         switch result {
         case .failure(let error):
             NSLog("library migration failed: \(error)")
-            statusLabel.stringValue = "素材库迁移失败: \(error)"
+            statusLabel.stringValue = String(
+            format: L10n.t("素材库迁移失败: %@"), String(describing: error))
             let alert = NSAlert()
             alert.messageText = "素材库迁移失败"
             alert.informativeText = "\(error)"
@@ -1684,7 +1686,7 @@ final class MainViewController: NSViewController {
         switch result {
         case .failure(let error):
             NSLog("integrity check failed: \(error)")
-            statusLabel.stringValue = "巡检失败: \(error)"
+            statusLabel.stringValue = String(format: L10n.t("巡检失败: %@"), String(describing: error))
         case .success(let report):
             let mismatch = report.problems.filter { $0.kind == .mismatch }.count
             let missing = report.problems.filter { $0.kind == .missing }.count
@@ -1725,9 +1727,10 @@ final class MainViewController: NSViewController {
             let ids = try search.searchKeywords(q, includeDeleted: activeSmart == .trash)
             activeSearchIDs = ids
             refreshContent()
-            statusLabel.stringValue = "搜索「\(q)」→ \(ids.count) 项"
+            statusLabel.stringValue = String(
+                format: L10n.t("搜索「%@」→ %ld 项"), q, ids.count)
         } catch {
-            statusLabel.stringValue = "搜索失败: \(error)"
+            statusLabel.stringValue = String(format: L10n.t("搜索失败: %@"), String(describing: error))
         }
     }
 
@@ -1744,7 +1747,8 @@ final class MainViewController: NSViewController {
             activeColorIDs = nil
             activeColorHex = nil
             refreshContent()
-            statusLabel.stringValue = "已取消颜色筛选 · \(content.visibleItems.count) 项"
+            statusLabel.stringValue = String(
+                format: L10n.t("已取消颜色筛选 · %ld 项"), content.visibleItems.count)
             return
         }
         guard let search = env.search else { return }
@@ -1755,7 +1759,8 @@ final class MainViewController: NSViewController {
             activeColorHex = h
             refreshContent()
             content.scrollToTop()
-            statusLabel.stringValue = "颜色 \(h) → \(matches.count) 项（再点同色取消）"
+            statusLabel.stringValue = String(
+                format: L10n.t("颜色 %@ → %ld 项（再点同色取消）"), h, matches.count)
         } catch {
             let alert = NSAlert()
             alert.messageText = "颜色筛选失败"
@@ -1788,7 +1793,7 @@ final class MainViewController: NSViewController {
             let ids = try search.filter(filter)
             activeFilterIDs = ids
             refreshContent()
-            statusLabel.stringValue = "筛选 → \(ids.count) 项"
+            statusLabel.stringValue = String(format: L10n.t("筛选 → %ld 项"), ids.count)
         } catch {
             let alert = NSAlert()
             alert.messageText = "筛选失败"
@@ -1816,7 +1821,7 @@ final class MainViewController: NSViewController {
             activeColorIDs = nil
             activeFilterIDs = nil
             refreshContent()
-            statusLabel.stringValue = "文件夹: \(item.name)"
+            statusLabel.stringValue = String(format: L10n.t("文件夹: %@"), item.name)
         case .tag:
             // 按标签过滤：用索引 tags
             guard let search = env.search else {
@@ -1832,11 +1837,12 @@ final class MainViewController: NSViewController {
                 activeColorIDs = nil
                 activeFolderID = nil
                 refreshContent()
-                statusLabel.stringValue = "标签: \(item.name)"
+                statusLabel.stringValue = String(format: L10n.t("标签: %@"), item.name)
             } catch {
                 // M2 残余④：筛选失败必须可见（状态栏 + 日志），不再 try? 吞掉。
                 NSLog("quick switch tag filter failed for \(item.id): \(error)")
-                statusLabel.stringValue = "标签筛选失败: \(error)"
+                statusLabel.stringValue = String(
+                format: L10n.t("标签筛选失败: %@"), String(describing: error))
             }
         }
     }
@@ -2044,10 +2050,12 @@ final class MainViewController: NSViewController {
             activeFilterIDs = ids
             refreshContent()
             recordLocation()
-            statusLabel.stringValue = "智能相册「\(album.name)」→ \(ids.count) 项"
+            statusLabel.stringValue = String(
+                format: L10n.t("智能相册「%@」→ %ld 项"), album.name, ids.count)
         } catch {
             NSLog("smart album apply failed for \(id): \(error)")
-            statusLabel.stringValue = "智能相册应用失败: \(error)"
+            statusLabel.stringValue = String(
+                format: L10n.t("智能相册应用失败: %@"), String(describing: error))
         }
     }
 
@@ -2069,7 +2077,7 @@ final class MainViewController: NSViewController {
             sidebar.reloadSmartAlbums()
             statusLabel.stringValue = "已重命名智能相册"
         } catch {
-            statusLabel.stringValue = "重命名失败：\(error)"
+            statusLabel.stringValue = String(format: L10n.t("重命名失败：%@"), String(describing: error))
         }
     }
 
@@ -2086,9 +2094,10 @@ final class MainViewController: NSViewController {
         do {
             try service.delete(id: id)
             sidebar.reloadSmartAlbums()
-            statusLabel.stringValue = "已删除智能相册「\(album.name)」"
+            statusLabel.stringValue = String(
+                format: L10n.t("已删除智能相册「%@」"), album.name)
         } catch {
-            statusLabel.stringValue = "删除失败：\(error)"
+            statusLabel.stringValue = String(format: L10n.t("删除失败：%@"), String(describing: error))
         }
     }
 
@@ -2100,7 +2109,7 @@ final class MainViewController: NSViewController {
             sidebar.reloadSmartAlbums()
             if !moved { statusLabel.stringValue = "已经在边界了" }
         } catch {
-            statusLabel.stringValue = "移动失败：\(error)"
+            statusLabel.stringValue = String(format: L10n.t("移动失败：%@"), String(describing: error))
         }
     }
 
@@ -2120,10 +2129,12 @@ final class MainViewController: NSViewController {
             activeFilterIDs = ids
             refreshContent()
             recordLocation()
-            statusLabel.stringValue = "标签「\(tag)」→ \(ids.count) 项"
+            statusLabel.stringValue = String(
+                format: L10n.t("标签「%@」→ %ld 项"), tag, ids.count)
         } catch {
             NSLog("tag filter failed for \(tag): \(error)")
-            statusLabel.stringValue = "按标签筛选失败: \(error)"
+            statusLabel.stringValue = String(
+                format: L10n.t("按标签筛选失败: %@"), String(describing: error))
         }
     }
 
@@ -2143,7 +2154,7 @@ final class MainViewController: NSViewController {
         do {
             _ = try SmartAlbumService(store: store).save(name: name, filter: filter)
             sidebar.reloadSmartAlbums()
-            statusLabel.stringValue = "已保存智能相册「\(name)」"
+            statusLabel.stringValue = String(format: L10n.t("已保存智能相册「%@」"), name)
         } catch {
             presentOrganizeFailure("保存智能相册", error)
         }
@@ -2215,10 +2226,12 @@ final class MainViewController: NSViewController {
                 self.activeSmart = .all
                 self.refreshContent()
                 let top = matches.first.map { String(format: "%.2f", $0.score) } ?? "—"
-                self.statusLabel.stringValue = "视觉相似 → \(matches.count) 项（最高 \(top)）"
+                self.statusLabel.stringValue = String(
+                        format: L10n.t("视觉相似 → %ld 项（最高 %@）"), matches.count, top)
             } catch {
                 self.visionIndexRunning = false
-                self.statusLabel.stringValue = "视觉相似失败: \(error)"
+                self.statusLabel.stringValue = String(
+                        format: L10n.t("视觉相似失败: %@"), String(describing: error))
                 NSLog("find similar failed: \(error)")
             }
         }
@@ -2290,7 +2303,8 @@ final class MainViewController: NSViewController {
 
         isTagging = true
         // 精确 n/N 由 enqueue 的首个进度回调立刻覆盖。
-        statusLabel.stringValue = "打标中…（\(readiness.summary)）"
+        statusLabel.stringValue = String(
+            format: L10n.t("打标中…（%@）"), readiness.summary)
         let onProgress: TaggingService.ProgressHandler = { [weak self] p in
             Task { @MainActor in
                 self?.statusLabel.stringValue = Self.taggingProgressText(p)
@@ -2320,7 +2334,7 @@ final class MainViewController: NSViewController {
     private func finishTagging(_ progress: TaggingProgress?, error: Error?) {
         isTagging = false
         if let error {
-            statusLabel.stringValue = "打标失败: \(error)"
+            statusLabel.stringValue = String(format: L10n.t("打标失败: %@"), String(describing: error))
             let alert = NSAlert()
             alert.messageText = "打标失败"
             alert.informativeText = "\(error)"
@@ -2371,20 +2385,20 @@ final class MainViewController: NSViewController {
         if let idx = all.firstIndex(of: layoutMode) {
             layoutMode = all[(idx + 1) % all.count]
         }
-        statusLabel.stringValue = "布局: \(layoutMode.title)"
+        statusLabel.stringValue = String(format: L10n.t("布局: %@"), layoutMode.title)
     }
 
     @objc func selectLayout(_ sender: NSMenuItem) {
         if let mode = ContentLayoutMode(rawValue: sender.representedObject as? String ?? "") {
             layoutMode = mode
-            statusLabel.stringValue = "布局: \(mode.title)"
+            statusLabel.stringValue = String(format: L10n.t("布局: %@"), mode.title)
         }
     }
 
     @objc func selectSort(_ sender: NSMenuItem) {
         if let mode = SortMode(rawValue: sender.representedObject as? String ?? "") {
             sortMode = mode
-            statusLabel.stringValue = "排序: \(mode.title)"
+            statusLabel.stringValue = String(format: L10n.t("排序: %@"), mode.title)
         }
     }
 
