@@ -2064,9 +2064,16 @@ final class MainViewController: NSViewController {
             promptVisionModelSetup()
             return
         }
-        let installDir = manager.installationDirectory(for: modelID)
-        let embedder = VisionEmbedder(
-            modelURL: installDir.appendingPathComponent(VisionEmbedder.modelFileName))
+        let modelURL: URL
+        do {
+            modelURL = try manager.installedFileURL(
+                modelID: modelID, fileName: VisionEmbedder.modelFileName)
+        } catch {
+            NSLog("vision model path resolve failed: \(error)")
+            statusLabel.stringValue = "视觉模型文件缺失，请重新下载后重试"
+            return
+        }
+        let embedder = VisionEmbedder(modelURL: modelURL)
         let candidates = env.items.filter { !$0.isDeleted }.map(\.id)
 
         visionIndexRunning = true

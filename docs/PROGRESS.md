@@ -79,7 +79,8 @@
 |---|---|
 | 竞品横评 | `docs/competitive-analysis.md`（Lap / TagStudio / Hydrus，功能矩阵 + v0.3.x 路线） |
 | 层级标签 / XMP / 智能相册 | 已交付（`8af0148`） |
-| 以图搜图（视觉） | Core + 入口已交付（`edd8a18`）；**真推理待下载 371MB 视觉模型** |
+| 以图搜图（视觉） | **真推理已验（2026-12-05）**：371.8 MB 视觉塔实下载 + SHA-256 通过，dim=768，约 1.06 s/张（CoreML EP）；同内容 0.9823 > 换内容 0.7922 |
+| 真推理修出的缺陷 | ① 多输出模型取「第一个输出」拿到 patch 特征（`[1,196,768]`）→ 改为按名取 `pooler_output`；② 清单路径带子目录导致装好也报未安装 → 新增按清单解析的 `installedFileURL` |
 | 文搜图 | 未做。模型已确定（SigLIP2，Apache-2.0，text 塔 539MB fp16）；缺 Swift 端 tokenizer 实现 |
 | 自导出中文 CLIP | 大概率不需要（SigLIP2 现成双编码器且多语言） |
 

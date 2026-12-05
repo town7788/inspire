@@ -292,6 +292,22 @@ public final class ModelBundleManager: @unchecked Sendable {
             bundle: bundle, rootURL: installationDirectory(for: id))
     }
 
+    /// 按文件名定位已装文件。
+    /// 清单里的相对路径可能带子目录（如 `onnx/vision_model.onnx`），
+    /// 调用方只认文件名，不能让它们自己拼安装根，否则永远拼不到真实位置。
+    public func installedFileURL(modelID: String, fileName: String) throws -> URL {
+        let installation = try installation(for: modelID)
+        guard
+            let match = installation.bundle.files.first(where: {
+                ($0.path as NSString).lastPathComponent == fileName
+            })
+        else {
+            throw ModelBundleError.malformedManifest(
+                "\(modelID) declares no file named \(fileName)")
+        }
+        return try installation.fileURL(relativePath: match.path)
+    }
+
     /// 校验缓存文件：与模型同卷放在安装根目录，安装目录整体 rename 不影响它。
     static let verifyCacheFileName = ".verify-cache.json"
 

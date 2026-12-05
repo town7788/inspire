@@ -234,4 +234,48 @@ struct ModelBundleManagerTests {
         expectEqual(entry.task, "tagging")
         expectEqual(entry.license, "Apache-2.0")
     }
+
+    func testInstalledFileURLResolvesNestedManifestPath() throws {
+        // 清单里的模型可能落在子目录（真实条目 siglip2 就是 onnx/vision_model.onnx）。
+        let json = """
+        [
+          {
+            "id": "siglip",
+            "repo": "example/siglip",
+            "revision": "rev1",
+            "files": [
+              {"path": "onnx/vision_model.onnx", "sha256": "\(Self.validSHA)", "size": 8}
+            ],
+            "license": "Apache-2.0",
+            "task": "embedding"
+          }
+        ]
+        """
+        let root = try TestSupport.tempDir()
+        let manager = ModelBundleManager(installRoot: root)
+        _ = try manager.loadManifest(from: Data(json.utf8))
+        let nested = manager.installationDirectory(for: "siglip")
+            .appendingPathComponent("onnx/vision_model.onnx")
+        try FileManager.default.createDirectory(
+            at: nested.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("weights".utf8).write(to: nested)
+
+        let resolved = try manager.installedFileURL(
+            modelID: "siglip", fileName: "vision_model.onnx")
+        expectEqual(resolved.path, nested.path)
+    }
+
+    func testInstalledFileURLRejectsUnknownFileName() throws {
+        let root = try TestSupport.tempDir()
+        let manager = ModelBundleManager(installRoot: root)
+        _ = try manager.loadManifest(from: Data(sampleManifestJSON().utf8))
+        do {
+            _ = try manager.installedFileURL(modelID: "clip-vit", fileName: "nope.onnx")
+            fail("expected malformedManifest for unknown file name")
+        } catch let ModelBundleError.malformedManifest(detail) {
+            expect(detail.contains("nope.onnx"), "error should name the missing file")
+        } catch {
+            fail("wrong error: \(error)")
+        }
+    }
 }

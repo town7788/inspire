@@ -23,6 +23,9 @@ public struct VisionEmbedder: Sendable {
     public static let defaultModelID = "siglip2-vision-b16-224"
     /// 清单内该条目的模型文件名。
     public static let modelFileName = "vision_model.onnx"
+    /// 视觉塔的图像向量输出名。该导出同时给 `last_hidden_state [1,196,768]`（patch 特征）
+    /// 与 `pooler_output [1,768]`（MAP 池化后的图像向量），必须点名取后者。
+    public static let defaultOutputName = "pooler_output"
     public static let defaultInputSize = 224
     public static let defaultMean: [Float] = [0.5, 0.5, 0.5]
     public static let defaultStd: [Float] = [0.5, 0.5, 0.5]
@@ -32,6 +35,8 @@ public struct VisionEmbedder: Sendable {
     public let modelID: String
     /// 输入边长（SigLIP 惯例：直接 resize 到正方形，不中心裁剪）。
     public let inputSize: Int
+    /// 取哪个输出作为图像向量。
+    public let outputName: String
     public let mean: [Float]
     public let std: [Float]
     /// nil = 默认走 OnnxSession；测试注入假会话。
@@ -42,6 +47,7 @@ public struct VisionEmbedder: Sendable {
         modelURL: URL,
         modelID: String = VisionEmbedder.defaultModelID,
         inputSize: Int = VisionEmbedder.defaultInputSize,
+        outputName: String = VisionEmbedder.defaultOutputName,
         mean: [Float] = VisionEmbedder.defaultMean,
         std: [Float] = VisionEmbedder.defaultStd,
         sessionProvider: (@Sendable (URL) throws -> any OnnxShapedInferring)? = nil
@@ -49,6 +55,7 @@ public struct VisionEmbedder: Sendable {
         self.modelURL = modelURL
         self.modelID = modelID
         self.inputSize = inputSize
+        self.outputName = outputName
         self.mean = mean
         self.std = std
         self.sessionProvider = sessionProvider
@@ -67,7 +74,7 @@ public struct VisionEmbedder: Sendable {
             rgba: rgba.pixels, width: rgba.width, height: rgba.height,
             targetWidth: inputSize, targetHeight: inputSize, mean: mean, std: std)
         let output = try session.runShaped(
-            input: nchw, shape: [1, 3, inputSize, inputSize])
+            input: nchw, shape: [1, 3, inputSize, inputSize], outputName: outputName)
         let row = try Self.firstRow(values: output.values, shape: output.shape)
         return try Self.l2Normalized(row)
     }

@@ -698,6 +698,15 @@ let tests: [RegisteredTest] = [
     RegisteredTest("LocalModelSmokeTests.testSmokeHashMismatchFailsNotSkipped") {
         try await LocalModelSmokeTests().testSmokeHashMismatchFailsNotSkipped()
     },
+    RegisteredTest("LocalModelSmokeTests.testVisionEmbedderRealInference") {
+        try await LocalModelSmokeTests().testVisionEmbedderRealInference()
+    },
+    RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
+        try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
+    },
+    RegisteredTest("ModelBundleManagerTests.testInstalledFileURLRejectsUnknownFileName") {
+        try ModelBundleManagerTests().testInstalledFileURLRejectsUnknownFileName()
+    },
     // LocalTaggerBackendTests（M3 session 缓存 / m3 EXIF 方向）
     RegisteredTest("LocalTaggerBackendTests.testAnalyzeBuildsSessionOncePerInstance") {
         try await LocalTaggerBackendTests().testAnalyzeBuildsSessionOncePerInstance()

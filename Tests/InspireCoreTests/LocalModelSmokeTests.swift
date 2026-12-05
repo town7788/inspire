@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import TestKit
 
@@ -24,6 +25,10 @@ struct LocalModelSmokeTests {
 
     private static var taggerEnabled: Bool {
         ProcessInfo.processInfo.environment["INSPIRE_SMOKE_TAGGER"] == "1"
+    }
+
+    private static var visionEnabled: Bool {
+        ProcessInfo.processInfo.environment["INSPIRE_SMOKE_VISION"] == "1"
     }
 
     // MARK: 报告辅助
@@ -377,5 +382,156 @@ struct LocalModelSmokeTests {
         } catch {
             fail("wrong error type: \(error)")
         }
+    }
+
+    // MARK: 可选加试 — siglip2 视觉塔（372MB，S4.1 以图搜图真推理）
+
+    /// 以图搜图的输入布局（NCHW 224）、预处理与输出维度只在真模型上成立，
+    /// 假会话测不出来，所以这条必须跑真权重。
+    /// `INSPIRE_SMOKE_VISION=1` 才跑；`INSPIRE_SMOKE_INSTALL=1` 时装进真实安装根，
+    /// 顺带让 App 的「找相似」可用。
+    func testVisionEmbedderRealInference() async throws {
+        guard Self.isEnabled, Self.visionEnabled else {
+            print(
+                "    ○ SKIP LocalModelSmokeTests.testVisionEmbedderRealInference "
+                    + "(set INSPIRE_SMOKE=1 INSPIRE_SMOKE_VISION=1 to run)")
+            return
+        }
+        let useInstallRoot =
+            ProcessInfo.processInfo.environment["INSPIRE_SMOKE_INSTALL"] == "1"
+        let root = useInstallRoot
+            ? ModelBundleManager.defaultInstallRoot
+            : try TestSupport.tempDir("smoke-vision")
+        defer {
+            if !useInstallRoot { try? FileManager.default.removeItem(at: root) }
+        }
+
+        guard
+            let bundle = try await downloadAndVerify(
+                id: VisionEmbedder.defaultModelID, root: root, timeout: 1800)
+        else { return }
+
+        // 清单声明的是 onnx/vision_model.onnx（带子目录）：定位必须走清单，
+        // 直接拼安装根会永远报「未安装」。
+        let modelURL: URL
+        do {
+            modelURL = try bundle.manager.installedFileURL(
+                modelID: VisionEmbedder.defaultModelID,
+                fileName: VisionEmbedder.modelFileName)
+        } catch {
+            fail("installedFileURL failed: \(error)")
+            return
+        }
+        expect(
+            FileManager.default.fileExists(atPath: modelURL.path),
+            "model file must exist at manifest-declared path \(modelURL.path)")
+
+        let images: (plain: URL, brighter: URL, different: URL)
+        do {
+            images = try Self.writeVisionProbeImages(into: root)
+        } catch {
+            fail("cannot write probe images: \(error)")
+            return
+        }
+
+        let embedder = VisionEmbedder(modelURL: modelURL)
+        let started = Date()
+        let plain: [Float]
+        let brighter: [Float]
+        let different: [Float]
+        do {
+            plain = try embedder.embed(imageURL: images.plain)
+            brighter = try embedder.embed(imageURL: images.brighter)
+            different = try embedder.embed(imageURL: images.different)
+        } catch let error as OnnxRuntimeError {
+            if case .runtimeUnavailable = error {
+                print(
+                    "    ⚠ SMOKE BLOCKED siglip2-vision: \(error) — "
+                        + "用 INSPIRE_ONNX=1 重构建后再跑前向")
+                return
+            }
+            fail("vision forward failed: \(error)")
+            return
+        } catch {
+            fail("vision forward failed: \(error)")
+            return
+        }
+        let ms = Date().timeIntervalSince(started) * 1000 / 3
+
+        expect(!plain.isEmpty, "embedding must not be empty")
+        expectEqual(plain.count, brighter.count, "same model → same dim")
+        let norm = plain.reduce(Float(0)) { $0 + $1 * $1 }.squareRoot()
+        expect(
+            abs(norm - 1) < 1e-3,
+            "embedding must be L2-normalized, got norm=\(norm)")
+
+        // 语义有效性：同图改亮度必须比换内容更接近，否则说明预处理/布局喂错了
+        // （喂错时形状依然合法，只有这种相对比较能抓到）。
+        let sameContent = Self.dot(plain, brighter)
+        let otherContent = Self.dot(plain, different)
+        expect(
+            sameContent > otherContent,
+            "same-content pair must be closer than different content "
+                + "(same=\(sameContent) other=\(otherContent))")
+        print(
+            "    ✓ siglip2 vision: dim=\(plain.count) "
+                + String(format: "%.1f", ms) + "ms/张 "
+                + "same=\(String(format: "%.4f", sameContent)) "
+                + "other=\(String(format: "%.4f", otherContent))")
+    }
+
+    private static func dot(_ a: [Float], _ b: [Float]) -> Float {
+        var sum: Float = 0
+        for i in 0..<min(a.count, b.count) { sum += a[i] * b[i] }
+        return sum
+    }
+
+    /// 三张 224 探针图：同内容不同亮度、以及内容差异明显的一张。
+    private static func writeVisionProbeImages(
+        into dir: URL
+    ) throws -> (plain: URL, brighter: URL, different: URL) {
+        try FileManager.default.createDirectory(
+            at: dir, withIntermediateDirectories: true)
+        let plain = dir.appendingPathComponent("probe-plain.png")
+        let brighter = dir.appendingPathComponent("probe-brighter.png")
+        let different = dir.appendingPathComponent("probe-different.png")
+        try writeStripes(to: plain, dark: 0.1, light: 0.85)
+        try writeStripes(to: brighter, dark: 0.2, light: 1.0)
+        try writeCircle(to: different)
+        return (plain, brighter, different)
+    }
+
+    private static func writeStripes(to url: URL, dark: CGFloat, light: CGFloat) throws {
+        let size = VisionEmbedder.defaultInputSize
+        guard
+            let ctx = CGContext(
+                data: nil, width: size, height: size, bitsPerComponent: 8,
+                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { throw SmokeError.timeout(0) }
+        for index in 0..<8 {
+            let shade = index % 2 == 0 ? dark : light
+            ctx.setFillColor(red: shade, green: shade, blue: shade, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: index * size / 8, width: size, height: size / 8))
+        }
+        guard let image = ctx.makeImage() else { throw SmokeError.timeout(0) }
+        try Thumbnailer.writePNG(image, to: url)
+    }
+
+    private static func writeCircle(to url: URL) throws {
+        let size = VisionEmbedder.defaultInputSize
+        guard
+            let ctx = CGContext(
+                data: nil, width: size, height: size, bitsPerComponent: 8,
+                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { throw SmokeError.timeout(0) }
+        ctx.setFillColor(red: 0.05, green: 0.05, blue: 0.05, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
+        ctx.setFillColor(red: 0.95, green: 0.85, blue: 0.1, alpha: 1)
+        ctx.fillEllipse(
+            in: CGRect(x: size / 4, y: size / 4, width: size / 2, height: size / 2))
+        guard let image = ctx.makeImage() else { throw SmokeError.timeout(0) }
+        try Thumbnailer.writePNG(image, to: url)
     }
 }

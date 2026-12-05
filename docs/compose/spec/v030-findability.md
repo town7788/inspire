@@ -41,7 +41,16 @@
 - [x] 层级标签：设父子后可搜到子标签素材；环检测生效；旧数据不变（10 条测试）
 - [x] XMP：导出后 xmllint 解析通过、标签写入、原件识别不受影响；导入只并集不覆盖（10 条测试 + 实机）
 - [x] 智能相册：保存/重命名/删除/持久化（6 条测试）；侧栏分区已实机确认
-- [x] 以图搜图：Core（VisionEmbedder + embeddings 表 + SemanticIndex）与菜单入口完成，10 条测试；**真推理待下载 371MB 模型后验证**
+- [x] 以图搜图：Core（VisionEmbedder + embeddings 表 + SemanticIndex）与菜单入口完成，10 条测试；
+      **真推理已验（2026-12-05）**：SigLIP2 视觉塔 371.8 MB 下载 + SHA-256 通过，单张 224² 前向
+      **约 1.06 s**（CoreML EP），输出 **dim=768**；同内容改亮度相似度 0.9823 > 换内容 0.7922，证伪了
+      「布局/预处理喂错也能过形状检查」的风险。真推理同时抓出两个真缺陷并已修：
+      ① 该导出暴露 `last_hidden_state [1,196,768]` 与 `pooler_output [1,768]` 两个输出，
+      「取第一个输出」拿到的是 patch 特征 → `OnnxSession.runShaped` 增加按名取输出，视觉塔固定取
+      `pooler_output`；② 清单路径是 `onnx/vision_model.onnx`（带子目录），而接线用
+      `安装目录/vision_model.onnx`，模型装好也会永远报未安装 → 新增
+      `ModelBundleManager.installedFileURL(modelID:fileName:)` 按清单解析。
+      冒烟入口：`INSPIRE_SMOKE=1 INSPIRE_SMOKE_VISION=1 INSPIRE_SMOKE_INSTALL=1 swift run TestMain`。
 - [x] `swift run TestMain` 393 条全绿；`swift build` 零 warning
 
 ## S6 任务

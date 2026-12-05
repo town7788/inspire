@@ -44,7 +44,20 @@ public protocol OnnxInferring: Sendable {
 /// 而 `OnnxInferring.run` 只给展平值，故单列一条入口。
 public protocol OnnxShapedInferring: Sendable {
     /// 返回展平输出及其真实形状（视觉塔通常为 `[1, dim]`）。
-    func runShaped(input: [Float], shape: [Int]) throws -> (values: [Float], shape: [Int])
+    /// `outputName` 为 nil 时取模型声明顺序的第一个输出；多输出模型必须显式指定
+    /// （siglip2 视觉塔同时暴露 `last_hidden_state [1,196,768]` 与 `pooler_output [1,768]`，
+    /// 取「第一个」拿到的是 patch 特征，不是图像向量）。
+    func runShaped(
+        input: [Float], shape: [Int], outputName: String?
+    ) throws -> (values: [Float], shape: [Int])
+}
+
+extension OnnxShapedInferring {
+    public func runShaped(input: [Float], shape: [Int]) throws
+        -> (values: [Float], shape: [Int])
+    {
+        try runShaped(input: input, shape: shape, outputName: nil)
+    }
 }
 
 /// ONNX 会话封装：EP 优先级 CoreML → CPU（S2.3）。
@@ -116,10 +129,10 @@ public struct OnnxSession: OnnxInferring, OnnxShapedInferring {
     }
 
     public func run(input: [Float], shape: [Int]) throws -> [Float] {
-        try runShaped(input: input, shape: shape).values
+        try runShaped(input: input, shape: shape, outputName: nil).values
     }
 
-    public func runShaped(input: [Float], shape: [Int]) throws
+    public func runShaped(input: [Float], shape: [Int], outputName: String? = nil) throws
         -> (values: [Float], shape: [Int])
     {
         guard !shape.isEmpty, shape.reduce(1, *) == input.count else {
@@ -141,11 +154,21 @@ public struct OnnxSession: OnnxInferring, OnnxShapedInferring {
             let tensor = try ORTValue(
                 tensorData: buffer, elementType: .float,
                 shape: shape.map { NSNumber(value: $0) })
-            // 主输出 = 模型声明顺序的第一个（outputNames 顺序稳定）；按名字取值，
-            // 不依赖 Set/字典迭代顺序（多输出模型下 outputs.values.first 不确定）。
+            // 输出按名字取（outputNames 顺序稳定），不依赖字典迭代顺序。
             let declared = try box.session.outputNames()
-            guard let primary = declared.first else {
-                throw OnnxRuntimeError.inferenceFailed("model has no outputs")
+            let primary: String
+            if let outputName {
+                guard declared.contains(outputName) else {
+                    throw OnnxRuntimeError.inferenceFailed(
+                        "model has no output \(outputName); declared: "
+                            + declared.joined(separator: ","))
+                }
+                primary = outputName
+            } else {
+                guard let first = declared.first else {
+                    throw OnnxRuntimeError.inferenceFailed("model has no outputs")
+                }
+                primary = first
             }
             let outputs = try box.session.run(
                 withInputs: [inputName: tensor],
@@ -182,10 +205,10 @@ public struct OnnxSession: OnnxInferring, OnnxShapedInferring {
     }
 
     public func run(input: [Float], shape: [Int]) throws -> [Float] {
-        try runShaped(input: input, shape: shape).values
+        try runShaped(input: input, shape: shape, outputName: nil).values
     }
 
-    public func runShaped(input: [Float], shape: [Int]) throws
+    public func runShaped(input: [Float], shape: [Int], outputName: String? = nil) throws
         -> (values: [Float], shape: [Int])
     {
         throw OnnxRuntimeError.runtimeUnavailable(

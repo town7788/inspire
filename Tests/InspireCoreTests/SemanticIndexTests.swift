@@ -12,7 +12,7 @@ struct SemanticIndexTests {
         let values: [Float]
         let outputShape: [Int]
 
-        func runShaped(input: [Float], shape: [Int]) throws
+        func runShaped(input: [Float], shape: [Int], outputName: String?) throws
             -> (values: [Float], shape: [Int])
         {
             guard shape == [1, 3, 224, 224], input.count == 3 * 224 * 224 else {
