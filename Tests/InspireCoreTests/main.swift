@@ -704,6 +704,18 @@ let tests: [RegisteredTest] = [
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
         try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
     },
+    RegisteredTest("DuplicateResolverTests.testValidateRequiresExactlyOneKing") {
+        try DuplicateResolverTests().testValidateRequiresExactlyOneKing()
+    },
+    RegisteredTest("DuplicateResolverTests.testPlanMergesTagsAndKeepsHighestStar") {
+        try DuplicateResolverTests().testPlanMergesTagsAndKeepsHighestStar()
+    },
+    RegisteredTest("DuplicateResolverTests.testPlanInheritsAnnotationOnlyWhenKingEmptyAndReportsConflicts") {
+        try DuplicateResolverTests().testPlanInheritsAnnotationOnlyWhenKingEmptyAndReportsConflicts()
+    },
+    RegisteredTest("DuplicateResolverTests.testIgnoredMembersAreNeitherMergedNorRemoved") {
+        try DuplicateResolverTests().testIgnoredMembersAreNeitherMergedNorRemoved()
+    },
     RegisteredTest("PaletteExportTests.testRGBParsingNormalizesShorthandAndCase") {
         try PaletteExportTests().testRGBParsingNormalizesShorthandAndCase()
     },
