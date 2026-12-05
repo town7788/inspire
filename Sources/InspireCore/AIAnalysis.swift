@@ -126,12 +126,18 @@ public func aiMirroredTags(from analysis: AIAnalysis) -> [String] {
         guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { return }
         out.append(trimmed)
     }
+    // 本地 tagger 给的是英文 WD14 标签，经词表翻成中文并允许一词多译；
+    // 云端给的本就是中文，词表查不到时原样保留（不丢标签）。
     for object in analysis.objects {
-        append(object.label)
+        for tag in TagVocabulary.spokenTags(for: object.label) {
+            append(tag)
+        }
     }
     if let style = analysis.style {
         for label in style.labels {
-            append(label)
+            for tag in TagVocabulary.spokenTags(for: label) {
+                append(tag)
+            }
         }
     }
     if let holiday = analysis.holiday, holiday.isHoliday, let name = holiday.name {

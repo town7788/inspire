@@ -442,9 +442,12 @@ final class InspectorViewController: NSViewController {
             }
         }
 
+        // 显示中文名，payload 仍是原始标签：删除/筛选都按原始值走。
         renderChips(
             tagChips,
-            entries: meta.tags.map { (title: $0, payload: $0) })
+            entries: meta.tags.map {
+                (title: TagVocabulary.displayName(for: $0), payload: $0)
+            })
         renderChips(
             folderChips,
             entries: meta.folders.map { (title: folderName($0), payload: $0) })

@@ -704,6 +704,21 @@ let tests: [RegisteredTest] = [
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
         try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
     },
+    RegisteredTest("TagVocabularyTests.testKnownTagsMapToChineseDisplayNames") {
+        try TagVocabularyTests().testKnownTagsMapToChineseDisplayNames()
+    },
+    RegisteredTest("TagVocabularyTests.testUnknownTagFallsBackToRawAndIsNeverDropped") {
+        try TagVocabularyTests().testUnknownTagFallsBackToRawAndIsNeverDropped()
+    },
+    RegisteredTest("TagVocabularyTests.testOneEnglishTagExpandsToMultipleChineseTerms") {
+        try TagVocabularyTests().testOneEnglishTagExpandsToMultipleChineseTerms()
+    },
+    RegisteredTest("TagVocabularyTests.testMirroredTagsTranslateLocalEnglishLabels") {
+        try TagVocabularyTests().testMirroredTagsTranslateLocalEnglishLabels()
+    },
+    RegisteredTest("TagVocabularyTests.testMirroredTagsKeepChineseCloudLabelsUntouched") {
+        try TagVocabularyTests().testMirroredTagsKeepChineseCloudLabelsUntouched()
+    },
     RegisteredTest("SmartAlbumTests.testMoveReordersAlbumsAndPersists") {
         try SmartAlbumTests().testMoveReordersAlbumsAndPersists()
     },

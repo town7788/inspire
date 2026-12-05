@@ -209,7 +209,10 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource,
         let tagNodes = SidebarCounts.tagCounts(items: env.items)
             .prefix(Self.tagListLimit)
             .map { entry -> NavNode in
-                let node = NavNode(kind: .tag(name: entry.tag), title: entry.tag)
+                // 行上显示中文名，筛选仍按原始标签（存量库里还是英文原文）。
+                let node = NavNode(
+                    kind: .tag(name: entry.tag),
+                    title: TagVocabulary.displayName(for: entry.tag))
                 node.depth = 1
                 return node
             }
