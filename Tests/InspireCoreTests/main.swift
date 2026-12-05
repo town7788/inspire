@@ -704,6 +704,9 @@ let tests: [RegisteredTest] = [
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
         try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
     },
+    RegisteredTest("SearchServiceTests.testSearchKeywordsMatchesTags") {
+        try SearchServiceTests().testSearchKeywordsMatchesTags()
+    },
     RegisteredTest("SemanticIndexTests.testIndexMissingRecomputesWhenModelFingerprintChanges") {
         try await SemanticIndexTests().testIndexMissingRecomputesWhenModelFingerprintChanges()
     },

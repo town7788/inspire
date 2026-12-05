@@ -229,4 +229,17 @@ final class SearchServiceTests {
         expect(try search.quickSwitch(query: "").isEmpty)
         expect(try search.quickSwitch(query: "zzzz").isEmpty)
     }
+
+    /// 搜索必须能命中标签：FTS 只索引名称/注释/链接，标签曾完全搜不到。
+    func testSearchKeywordsMatchesTags() throws {
+        let (search, store, index) = try makeService()
+        try addItem(store, index, id: "A", tags: ["海报", "极简"])
+        try addItem(store, index, id: "B", tags: ["人物"])
+
+        expectEqual(try search.searchKeywords("海报").sorted(), ["A"])
+        expectEqual(try search.searchKeywords("极简").sorted(), ["A"])
+        // 子串也应命中，用户很少完整敲标签
+        expectEqual(try search.searchKeywords("人").sorted(), ["B"])
+        expectEqual(try search.searchKeywords("不存在的标签"), [])
+    }
 }

@@ -418,6 +418,28 @@ public final class IndexStore: @unchecked Sendable {
         try exec("DELETE FROM embeddings WHERE item_id = ?", [.text(id)])
     }
 
+    /// 标签名包含子串的素材（大小写不敏感）。搜索要能按标签找图——
+    /// FTS 只索引了名称/注释/链接，标签不在其中，这是「搜标签永远 0 结果」的根因。
+    public func idsWithTag(containing needle: String) throws -> [String] {
+        let trimmed = needle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        let stmt = try prepare(
+            "SELECT DISTINCT item_id FROM item_tags WHERE tag LIKE '%' || ? || '%'",
+            [.text(trimmed)])
+        defer { sqlite3_finalize(stmt) }
+        var ids: [String] = []
+        while true {
+            switch sqlite3_step(stmt) {
+            case SQLITE_ROW:
+                if let c = sqlite3_column_text(stmt, 0) { ids.append(String(cString: c)) }
+            case SQLITE_DONE:
+                return ids
+            default:
+                throw LibraryError.corrupt("step failed: \(lastError())")
+            }
+        }
+    }
+
     /// 已装向量的 id 集合与维度（id → dim）。
     public func embeddingDimensions() throws -> [String: Int] {
         let stmt = try prepare("SELECT item_id, dim FROM embeddings", [])

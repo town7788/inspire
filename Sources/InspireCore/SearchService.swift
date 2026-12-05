@@ -214,6 +214,8 @@ public struct SearchService {
         }
         collected.append(contentsOf: try index.searchPinyin(query))
         collected.append(contentsOf: try index.searchNameLike(query))
+        // 标签也要能搜：FTS 只覆盖名称/注释/链接，不查标签库就等于搜不到标签。
+        collected.append(contentsOf: try index.idsWithTag(containing: query))
 
         var seen = Set<String>()
         var deduped = collected.filter { seen.insert($0).inserted }
