@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- 必须沙箱：macOS 26/27 的 pkd 只登记沙箱化的 Quick Look 预览扩展，
+         不沙箱签名时 appex 完全不出现在 pluginkit 列表里（空格预览无从加载）。
+         预览文件的读权限由 Quick Look 宿主进程下发，无需额外文件权限 entitlement。 -->
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+</dict>
+</plist>

@@ -1969,14 +1969,22 @@ final class MainViewController: NSViewController {
 
     @objc func showDuplicates(_ sender: Any?) {
         let controller = duplicateWindow ?? DuplicateWindowController(env: env)
-        controller.onLibraryChanged = { [weak self] in
+        controller.onLibraryChanged = { [weak self] removed in
             guard let self else { return }
             do {
                 try self.env.reloadLibraryData()
             } catch {
-                NSLog("reload after duplicate cleanup failed: \(error)")
+                NSLog("reload after duplicate merge failed: \(error)")
+                self.statusLabel.stringValue = L10n.t("合并后刷新失败，详见日志")
+                self.refreshContent()
+                return
             }
+            self.sidebar.reload()
             self.refreshContent()
+            // 撤销入口仍只认 OrganizeService 的栈：主窗 NSUndoManager 得重新挂钩。
+            if let svc = self.env.organize { self.syncUndoManager(with: svc) }
+            self.statusLabel.stringValue = String(
+                format: L10n.t("合并完成：移入回收站 %ld 项（可撤销）"), removed)
         }
         duplicateWindow = controller
         controller.present()

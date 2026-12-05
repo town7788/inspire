@@ -2,19 +2,26 @@ import AppKit
 import Foundation
 import InspireCore
 
-/// 查找重复窗口（spec v0.1.5 S2.3）：左侧分组、右侧组内成员、后台扫描可取消。
-/// 扫描/聚合全在 `DuplicateScanner`（Core）；本层只管展示与「保留最早」的写库动作。
+/// 查找重复窗口（spec v0.1.5 S2.3）：左侧分组、右侧组内成员 + 三态角色（保留/真重复/误报）。
+/// 扫描/聚合在 `DuplicateScanner`，合并语义在 `DuplicateResolver`；本层只管展示、角色分配与写库调用。
 @MainActor
 final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
     NSTableViewDataSource, NSTableViewDelegate
 {
-    /// 成员被移到回收站后通知宿主（主窗口据此刷新库视图与索引投影）。
-    var onLibraryChanged: (() -> Void)?
+    /// 合并完成回传已移入回收站的条数（0 = 没有删除，仅刷新）：宿主据此刷新网格与状态栏。
+    var onLibraryChanged: ((Int) -> Void)?
 
     private struct MemberRow {
         var id: String
         var name: String
         var btime: Int64
+    }
+
+    /// 当前组的合并预览：出错也要能显示原因（例如用户把 king 全改走），不能只禁用按钮。
+    private enum PlanState {
+        case none
+        case ready(DuplicateMergePlan)
+        case failed(String)
     }
 
     /// 后台扫描失败的回传载荷：`any Error` 不保证 Sendable，先收敛成值类型。
@@ -25,6 +32,10 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
 
     private let env: AppEnvironment
     private var groups: [DuplicateGroup] = []
+    /// 角色按组隔离：同一素材可能出现在多个组里，不能只按素材 id 存。
+    /// 键是组内 id 拼串（扫描结果的稳定身份），重新扫描即失效清空。
+    private var roles: [String: [String: DuplicateRole]] = [:]
+    private var currentPlanIsActionable = false
     private var thumbnails: [String: NSImage] = [:]
     private var pendingThumbnails: Set<String> = []
     private var scanToken: OperationCancelToken?
@@ -34,23 +45,25 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
 
     private let groupTable = NSTableView()
     private let memberTable = NSTableView()
-    private let groupHeader = NSTextField(labelWithString: "重复分组")
-    private let memberHeader = NSTextField(labelWithString: "本组没有成员")
-    private let deleteButton = NSButton(title: "保留最早、其余移到回收站", target: nil, action: nil)
-    private let rescanButton = NSButton(title: "重新扫描", target: nil, action: nil)
-    private let progressLabel = NSTextField(labelWithString: "尚未扫描")
+    private let groupHeader = NSTextField(labelWithString: L10n.t("重复分组"))
+    private let memberHeader = NSTextField(labelWithString: L10n.t("本组没有成员"))
+    private let previewLabel = NSTextField(labelWithString: "")
+    private let mergeButton = NSButton(
+        title: L10n.t("合并并移入回收站"), target: nil, action: nil)
+    private let rescanButton = NSButton(title: L10n.t("重新扫描"), target: nil, action: nil)
+    private let progressLabel = NSTextField(labelWithString: L10n.t("尚未扫描"))
     private let summaryLabel = NSTextField(labelWithString: "")
 
     init(env: AppEnvironment) {
         self.env = env
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 760, height: 560),
+            contentRect: NSRect(x: 0, y: 0, width: 820, height: 620),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
-        window.title = "查找重复"
+        window.title = L10n.t("查找重复")
         window.isReleasedWhenClosed = false
         window.isRestorable = false
-        window.minSize = NSSize(width: 640, height: 420)
+        window.minSize = NSSize(width: 720, height: 520)
         super.init(window: window)
         window.delegate = self
         buildUI()
@@ -87,21 +100,27 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
             label.textColor = .secondaryLabelColor
             label.lineBreakMode = .byTruncatingTail
         }
+        previewLabel.font = .systemFont(ofSize: 11)
+        previewLabel.textColor = .secondaryLabelColor
+        previewLabel.maximumNumberOfLines = 6
+        previewLabel.lineBreakMode = .byWordWrapping
+        previewLabel.cell?.wraps = true
+        previewLabel.translatesAutoresizingMaskIntoConstraints = false
 
         configureTable(groupTable)
         configureTable(memberTable)
         let groupScroll = scrolled(groupTable)
         let memberScroll = scrolled(memberTable)
 
-        deleteButton.bezelStyle = .rounded
-        deleteButton.target = self
-        deleteButton.action = #selector(deleteExtras)
-        deleteButton.isEnabled = false
+        mergeButton.bezelStyle = .rounded
+        mergeButton.target = self
+        mergeButton.action = #selector(mergeAndTrash)
+        mergeButton.isEnabled = false
         rescanButton.bezelStyle = .rounded
         rescanButton.target = self
         rescanButton.action = #selector(rescan)
 
-        let actionRow = NSStackView(views: [NSView(), deleteButton])
+        let actionRow = NSStackView(views: [NSView(), mergeButton])
         actionRow.orientation = .horizontal
         actionRow.distribution = .fill
         actionRow.translatesAutoresizingMaskIntoConstraints = false
@@ -112,7 +131,7 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
         leftColumn.spacing = 6
         leftColumn.translatesAutoresizingMaskIntoConstraints = false
 
-        let rightColumn = NSStackView(views: [memberHeader, memberScroll, actionRow])
+        let rightColumn = NSStackView(views: [memberHeader, memberScroll, previewLabel, actionRow])
         rightColumn.orientation = .vertical
         rightColumn.alignment = .leading
         rightColumn.spacing = 6
@@ -142,13 +161,16 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
 
             groupScroll.widthAnchor.constraint(equalTo: leftColumn.widthAnchor),
             memberScroll.widthAnchor.constraint(equalTo: rightColumn.widthAnchor),
+            // 预览是定高多行：宽度跟着列宽，行数由文字自己折行消化。
+            previewLabel.widthAnchor.constraint(equalTo: rightColumn.widthAnchor),
+            previewLabel.heightAnchor.constraint(equalToConstant: 92),
             actionRow.widthAnchor.constraint(equalTo: rightColumn.widthAnchor),
 
             bottomBar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
             bottomBar.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
             bottomBar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10),
         ])
-        updateActionState()
+        updatePreview()
     }
 
     private func configureTable(_ table: NSTableView) {
@@ -191,7 +213,7 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
         {
             view = reused
         } else {
-            view = DuplicateRowView()
+            view = DuplicateRowView(target: self, action: #selector(roleChanged(_:)))
             view.identifier = identifier
         }
         if isGroupTable {
@@ -199,16 +221,21 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
             let group = groups[row]
             view.configure(
                 image: thumbnail(for: group.ids.first ?? ""),
-                primary: "\(group.ids.count) 张相似",
-                secondary: "最大距离 \(group.maxDistance)")
+                primary: String(format: L10n.t("%ld 张相似"), group.ids.count),
+                secondary: String(format: L10n.t("最大距离 %ld"), group.maxDistance),
+                role: nil, row: -1)
         } else {
             let members = currentMembers()
             guard row < members.count else { return view }
             let member = members[row]
+            let role =
+                selectedGroupIndex().map { ensureRoles(for: $0)[member.id] } ?? nil
             view.configure(
                 image: thumbnail(for: member.id),
                 primary: member.name.isEmpty ? member.id : member.name,
-                secondary: "创建 \(TimeFormat.string(member.btime))")
+                secondary: String(
+                    format: L10n.t("创建 %@"), TimeFormat.string(member.btime)),
+                role: role ?? .alternate, row: row)
         }
         return view
     }
@@ -217,7 +244,7 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
         guard (notification.object as? NSTableView) === groupTable else { return }
         memberTable.reloadData()
         updateMemberHeader()
-        updateActionState()
+        updatePreview()
     }
 
     private func currentMembers() -> [MemberRow] {
@@ -241,21 +268,132 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
         }
         memberTable.reloadData()
         updateMemberHeader()
+        updatePreview()
     }
 
     private func updateMemberHeader() {
         guard let index = selectedGroupIndex(), index < groups.count else {
-            memberHeader.stringValue = groups.isEmpty ? "没有重复分组" : "本组没有成员"
+            memberHeader.stringValue = groups.isEmpty ? L10n.t("没有重复分组") : L10n.t("本组没有成员")
             return
         }
         let group = groups[index]
-        memberHeader.stringValue = "本组 \(group.ids.count) 项 · 最大距离 \(group.maxDistance)"
+        memberHeader.stringValue = String(
+            format: L10n.t("本组 %ld 项 · 最大距离 %ld"), group.ids.count, group.maxDistance)
     }
 
     private func updateActionState() {
-        let count = selectedGroupIndex().map { groups[$0].ids.count } ?? 0
-        deleteButton.isEnabled = count > 1 && !isScanning
+        mergeButton.isEnabled = currentPlanIsActionable && !isScanning
         rescanButton.isEnabled = !isScanning
+    }
+
+    // MARK: - 角色与合并预览
+
+    /// 组内 id 拼串：扫描结果里同一组成员固定，用它当角色表的键最省事。
+    private func groupKey(_ group: DuplicateGroup) -> String {
+        group.ids.joined(separator: "|")
+    }
+
+    /// 首次访问某组时按 btime 升序给默认角色：最早那张留、其余视为真重复。
+    private func ensureRoles(for index: Int) -> [String: DuplicateRole] {
+        let group = groups[index]
+        let key = groupKey(group)
+        if let existing = roles[key] { return existing }
+        var fresh: [String: DuplicateRole] = [:]
+        for (offset, id) in group.ids.enumerated() {
+            fresh[id] = offset == 0 ? .king : .alternate
+        }
+        roles[key] = fresh
+        return fresh
+    }
+
+    @objc private func roleChanged(_ sender: NSPopUpButton) {
+        guard let index = selectedGroupIndex(), index < groups.count else { return }
+        let members = currentMembers()
+        guard sender.tag >= 0, sender.tag < members.count else { return }
+        let picked = sender.selectedTag()
+        guard picked >= 0, picked < DuplicateRole.allCases.count else { return }
+        assign(role: DuplicateRole.allCases[picked], to: members[sender.tag].id, inGroup: index)
+        memberTable.reloadData()
+        updatePreview()
+    }
+
+    private func assign(role: DuplicateRole, to id: String, inGroup index: Int) {
+        let group = groups[index]
+        var map = ensureRoles(for: index)
+        if role == .king {
+            // 保留项唯一（单选语义）：旧 king 自动降为真重复。
+            for member in group.ids where member != id && map[member] == .king {
+                map[member] = .alternate
+            }
+        } else if map[id] == .king {
+            // 保留项被改走时顺手把下一张未标误报的顶上去，避免整组陷入「无保留项」死局。
+            if let heir = group.ids.first(where: { $0 != id && map[$0] != .ignored }) {
+                map[heir] = .king
+            }
+        }
+        map[id] = role
+        roles[groupKey(group)] = map
+    }
+
+    private func currentPlanState() -> PlanState {
+        guard let index = selectedGroupIndex(), index < groups.count else { return .none }
+        let group = groups[index]
+        do {
+            let plan = try DuplicateResolver.plan(
+                group: group.ids, roles: ensureRoles(for: index),
+                read: { [env] id in env.item(id: id) })
+            return .ready(plan)
+        } catch {
+            return .failed("\(error)")
+        }
+    }
+
+    private func updatePreview() {
+        switch currentPlanState() {
+        case .none:
+            previewLabel.stringValue = groups.isEmpty
+                ? L10n.t("没有重复分组") : L10n.t("选中一组查看合并预览")
+            currentPlanIsActionable = false
+        case .failed(let message):
+            previewLabel.stringValue = String(format: L10n.t("无法合并：%@"), message)
+            currentPlanIsActionable = false
+        case .ready(let plan):
+            previewLabel.stringValue = previewText(for: plan)
+            currentPlanIsActionable = !plan.removals.isEmpty
+        }
+        updateActionState()
+    }
+
+    private func previewText(for plan: DuplicateMergePlan) -> String {
+        var lines = [String(format: L10n.t("保留：%@"), itemLabel(plan.king))]
+        lines.append(
+            plan.removals.isEmpty
+                ? L10n.t("没有需要移入回收站的项")
+                : String(format: L10n.t("将移入回收站 %ld 项"), plan.removals.count))
+        lines.append(
+            plan.tagsToAdd.isEmpty
+                ? L10n.t("没有新标签需要并入")
+                : String(format: L10n.t("并入标签：%@"), plan.tagsToAdd.joined(separator: "、")))
+        if let star = plan.star {
+            lines.append(String(format: L10n.t("星级提升为 %ld 星"), star))
+        } else {
+            lines.append(L10n.t("星级不变"))
+        }
+        if let annotation = plan.annotation {
+            lines.append(String(format: L10n.t("备注继承：%@"), annotation))
+        }
+        if !plan.conflicts.isEmpty {
+            lines.append(
+                String(
+                    format: L10n.t("备注冲突 %ld 项（不会覆盖）：%@"), plan.conflicts.count,
+                    plan.conflicts.map(itemLabel).joined(separator: "、")))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func itemLabel(_ id: String) -> String {
+        let name = env.item(id: id)?.name ?? ""
+        return name.isEmpty ? id : name
     }
 
     // MARK: - 缩略图
@@ -299,7 +437,7 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
     private func startScan() {
         guard !isScanning else { return }
         guard let store = env.store else {
-            progressLabel.stringValue = "未打开素材库"
+            progressLabel.stringValue = L10n.t("未打开素材库")
             return
         }
         let token = OperationCancelToken()
@@ -309,9 +447,11 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
         isScanning = true
         let totalCount = env.items.count
         groups = []
+        // 角色跟着分组走：重扫后 id 顺序可能变，旧分配一律作废。
+        roles.removeAll()
         thumbnails.removeAll()
         pendingThumbnails.removeAll()
-        progressLabel.stringValue = "扫描中 0/\(totalCount)"
+        progressLabel.stringValue = String(format: L10n.t("扫描中 %ld/%ld"), 0, totalCount)
         summaryLabel.stringValue = ""
         reloadTables()
         updateActionState()
@@ -352,7 +492,7 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
         // 逐张回主线程会把 UI 线程打满：进度文本按 10Hz 节流，末次由 finishScan 补。
         guard now.timeIntervalSince(lastProgressAt) >= 0.1 else { return }
         lastProgressAt = now
-        progressLabel.stringValue = "已扫描 \(scanned)/\(total)"
+        progressLabel.stringValue = String(format: L10n.t("已扫描 %ld/%ld"), scanned, total)
     }
 
     private func finishScan(
@@ -364,20 +504,29 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
         switch outcome {
         case .success(let report):
             groups = report.groups
-            progressLabel.stringValue = "已扫描 \(report.hashedCount)/\(report.total)"
+            roles.removeAll()
+            progressLabel.stringValue = String(
+                format: L10n.t("已扫描 %ld/%ld"), report.hashedCount, report.total)
             let groupCount = report.groups.count
             let itemCount = report.groups.reduce(0) { $0 + $1.ids.count }
             let skippedNote =
-                report.skipped.isEmpty ? "" : " · 跳过 \(report.skipped.count) 项（无法解码）"
+                report.skipped.isEmpty
+                ? ""
+                : " · "
+                    + String(
+                        format: L10n.t("跳过 %ld 项（无法解码）"), report.skipped.count)
             summaryLabel.stringValue =
                 groupCount == 0
-                ? "未发现重复素材\(skippedNote)"
-                : "共 \(groupCount) 组 · \(itemCount) 项（距离越小越接近原图；阈值 \(DuplicateScanner.defaultThreshold)）\(skippedNote)"
+                ? L10n.t("未发现重复素材") + skippedNote
+                : String(
+                    format: L10n.t("共 %ld 组 · %ld 项（距离越小越接近原图；阈值 %ld）"),
+                    groupCount, itemCount, DuplicateScanner.defaultThreshold) + skippedNote
             for skip in report.skipped.prefix(20) {
                 NSLog("duplicate window: skip \(skip.id) (\(skip.name)): \(skip.reason)")
             }
         case .failure(let failure):
-            progressLabel.stringValue = failure.isCancelled ? "扫描已取消" : "扫描失败"
+            progressLabel.stringValue =
+                failure.isCancelled ? L10n.t("扫描已取消") : L10n.t("扫描失败")
             summaryLabel.stringValue = failure.isCancelled ? "" : failure.message
             if !failure.isCancelled { NSLog("duplicate scan failed: \(failure.message)") }
         }
@@ -394,49 +543,53 @@ final class DuplicateWindowController: NSWindowController, NSWindowDelegate,
         updateActionState()
     }
 
-    // MARK: - 保留最早
+    // MARK: - 合并并移入回收站
 
-    @objc private func deleteExtras() {
+    @objc private func mergeAndTrash() {
         guard let index = selectedGroupIndex(), index < groups.count,
-            let organize = env.organize
+            let store = env.store, let indexStore = env.index, let organize = env.organize
         else { return }
-        let group = groups[index]
-        let keepName = currentMembers().first?.name ?? ""
-        let ids = Array(group.ids.dropFirst())
-        guard !ids.isEmpty else { return }
+        guard case .ready(let plan) = currentPlanState(), !plan.removals.isEmpty else { return }
         let alert = NSAlert()
-        alert.messageText = "保留最早的一张，其余 \(ids.count) 项移到回收站？"
-        alert.informativeText = "保留：\(keepName)。移到回收站后可从主窗口恢复。"
-        alert.addButton(withTitle: "移到回收站")
-        alert.addButton(withTitle: "取消")
+        alert.messageText = L10n.t("合并并移入回收站？")
+        alert.informativeText = String(
+            format: L10n.t("保留：%@；移入回收站 %ld 项（可在主窗口撤销）。"),
+            itemLabel(plan.king), plan.removals.count)
+        alert.addButton(withTitle: L10n.t("合并并移入回收站"))
+        alert.addButton(withTitle: L10n.t("取消"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         do {
-            // 与导入/打标同一把写门：写 metadata 不能和它们交错。
+            // 与导入/打标同一把写门：并元数据和写 isDeleted 不能和它们交错。
             try StoreWriteGate.shared.withLock {
-                try organize.softDelete(ids: ids)
+                // 顺序不能反：先并元数据再删，删完再并就丢了待删项的标签。
+                try DuplicateResolver.apply(
+                    plan, store: store, index: indexStore, organize: organize)
+                try organize.softDelete(ids: plan.removals, undoable: true)
             }
         } catch {
-            NSLog("duplicate window softDelete failed: \(error)")
+            NSLog("duplicate merge failed: \(error)")
             let failure = NSAlert()
-            failure.messageText = "移到回收站失败"
+            failure.messageText = L10n.t("合并失败")
             failure.informativeText = "\(error)"
             failure.runModal()
             return
         }
+        roles[groupKey(groups[index])] = nil
         groups.remove(at: index)
-        onLibraryChanged?()
+        onLibraryChanged?(plan.removals.count)
         reloadTables()
         updateActionState()
     }
 }
 
-/// 单行：缩略图 + 主标题 + 副标题（分组行/成员行共用）。
+/// 单行：缩略图 + 主标题 + 副标题（分组行/成员行共用），成员行右侧带角色下拉。
 private final class DuplicateRowView: NSView {
     private let thumbnailView = NSImageView()
     private let primaryLabel = NSTextField(labelWithString: "")
     private let secondaryLabel = NSTextField(labelWithString: "")
+    private let roleButton = NSPopUpButton(frame: .zero, pullsDown: false)
 
-    init() {
+    init(target: AnyObject?, action: Selector?) {
         super.init(frame: .zero)
         thumbnailView.wantsLayer = true
         thumbnailView.layer?.cornerRadius = 4
@@ -449,12 +602,24 @@ private final class DuplicateRowView: NSView {
         secondaryLabel.textColor = .secondaryLabelColor
         secondaryLabel.lineBreakMode = .byTruncatingTail
 
+        roleButton.controlSize = .small
+        roleButton.font = .systemFont(ofSize: 11)
+        roleButton.target = target
+        roleButton.action = action
+        roleButton.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        for (offset, role) in DuplicateRole.allCases.enumerated() {
+            roleButton.addItem(withTitle: roleTitle(role))
+            roleButton.lastItem?.tag = offset
+        }
+
         let text = NSStackView(views: [primaryLabel, secondaryLabel])
         text.orientation = .vertical
         text.alignment = .leading
         text.spacing = 2
+        // 文字列先让位：窄窗口下截断标题，也不把角色下拉挤没。
+        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let row = NSStackView(views: [thumbnailView, text])
+        let row = NSStackView(views: [thumbnailView, text, roleButton])
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 8
@@ -463,6 +628,7 @@ private final class DuplicateRowView: NSView {
         NSLayoutConstraint.activate([
             thumbnailView.widthAnchor.constraint(equalToConstant: 40),
             thumbnailView.heightAnchor.constraint(equalToConstant: 40),
+            roleButton.widthAnchor.constraint(equalToConstant: 92),
             row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             row.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -472,9 +638,24 @@ private final class DuplicateRowView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(image: NSImage?, primary: String, secondary: String) {
+    func configure(
+        image: NSImage?, primary: String, secondary: String, role: DuplicateRole?, row: Int
+    ) {
         thumbnailView.image = image
         primaryLabel.stringValue = primary
         secondaryLabel.stringValue = secondary
+        roleButton.tag = row
+        roleButton.isHidden = role == nil
+        guard let role, let offset = DuplicateRole.allCases.firstIndex(of: role) else { return }
+        roleButton.selectItem(withTag: offset)
+    }
+}
+
+/// 角色菜单文案：键即简体中文原文，必须走 L10n 才能被审计脚本扫到。
+private func roleTitle(_ role: DuplicateRole) -> String {
+    switch role {
+    case .king: L10n.t("保留")
+    case .alternate: L10n.t("真重复")
+    case .ignored: L10n.t("误报")
     }
 }
