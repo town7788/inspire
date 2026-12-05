@@ -9,6 +9,11 @@ final class MainViewController: NSViewController {
     private let env: AppEnvironment
 
     private let split = NSSplitView()
+    private var sidebarPaneView: NSView?
+    private var contentPaneView: NSView?
+    private var inspectorPaneView: NSView?
+    private var didRestorePaneWidths = false
+    private var paneWidthSaveWorkItem: DispatchWorkItem?
     private let sidebar: SidebarViewController
     private let content: ContentViewController
     private let inspector: InspectorViewController
@@ -121,18 +126,36 @@ final class MainViewController: NSViewController {
         // NSSplitView 默认竖向堆叠，必须显式横向（三栏并排）；
         // 不用 autosaveName：历史「堆叠态」存档会把窗口布局带毒。
         split.isVertical = true
+        split.delegate = self
 
+        // 三栏宽度只用不等式约束：等于号会把分隔线锁死，拖不动。
+        // 初始位置由 applyPaneWidths 在布局后落到分隔线上。
         let sidebarView = sidebar.view
         sidebarView.translatesAutoresizingMaskIntoConstraints = false
-        sidebarView.widthAnchor.constraint(equalToConstant: 220).isActive = true
+        NSLayoutConstraint.activate([
+            sidebarView.widthAnchor.constraint(
+                greaterThanOrEqualToConstant: PaneWidths.sidebarRange.lowerBound),
+            sidebarView.widthAnchor.constraint(
+                lessThanOrEqualToConstant: PaneWidths.sidebarRange.upperBound),
+        ])
+        self.sidebarPaneView = sidebarView
 
         let contentView = content.view
         contentView.translatesAutoresizingMaskIntoConstraints = false
-        contentView.widthAnchor.constraint(greaterThanOrEqualToConstant: 400).isActive = true
+        contentView.widthAnchor.constraint(
+            greaterThanOrEqualToConstant: PaneWidths.contentMin
+        ).isActive = true
+        self.contentPaneView = contentView
 
         let inspectorView = inspector.view
         inspectorView.translatesAutoresizingMaskIntoConstraints = false
-        inspectorView.widthAnchor.constraint(equalToConstant: 280).isActive = true
+        NSLayoutConstraint.activate([
+            inspectorView.widthAnchor.constraint(
+                greaterThanOrEqualToConstant: PaneWidths.inspectorRange.lowerBound),
+            inspectorView.widthAnchor.constraint(
+                lessThanOrEqualToConstant: PaneWidths.inspectorRange.upperBound),
+        ])
+        self.inspectorPaneView = inspectorView
 
         split.addArrangedSubview(sidebarView)
         split.addArrangedSubview(contentView)
@@ -2333,6 +2356,50 @@ final class MainViewController: NSViewController {
         setStar(star)
         return true
     }
+
+    // MARK: - 分栏宽度（可拖拽 + 持久化）
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        guard !didRestorePaneWidths, split.bounds.width > 0 else { return }
+        didRestorePaneWidths = true
+        applyPaneWidths(env.settings.paneWidths)
+    }
+
+    /// 把宽度落到分隔线：先夹侧栏（保证内容栏不破下限），再定检查器。
+    private func applyPaneWidths(_ widths: PaneWidths) {
+        let total = split.bounds.width
+        guard total > 0 else { return }
+        let thickness = split.dividerThickness
+        let clamped = widths.clamped()
+        let sidebarFloor = CGFloat(PaneWidths.sidebarRange.lowerBound)
+        let maxSidebar =
+            total - CGFloat(PaneWidths.contentMin) - CGFloat(clamped.inspector) - thickness * 2
+        let sidebar = min(
+            max(CGFloat(clamped.sidebar), sidebarFloor), max(sidebarFloor, maxSidebar))
+        split.setPosition(sidebar, ofDividerAt: 0)
+        let minSecond = sidebar + thickness + CGFloat(PaneWidths.contentMin)
+        split.setPosition(
+            max(minSecond, total - CGFloat(clamped.inspector) - thickness), ofDividerAt: 1)
+    }
+
+    /// 拖拽过程中每帧写 UserDefaults 太浪费，静默 0.4s 再落盘。
+    private func schedulePaneWidthSave() {
+        paneWidthSaveWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, let sidebarPaneView, let inspectorPaneView else { return }
+            self.env.settings.paneWidths = PaneWidths(
+                sidebar: Double(sidebarPaneView.frame.width),
+                inspector: Double(inspectorPaneView.frame.width))
+        }
+        paneWidthSaveWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: item)
+    }
+
+    @objc func resetPaneWidthsAction(_ sender: Any?) {
+        applyPaneWidths(.standard)
+        env.settings.paneWidths = .standard
+    }
 }
 
 // MARK: - 菜单可用性（AI 打标：空选禁用 / 进行中防重入）
@@ -2398,5 +2465,41 @@ private final class DragTrackingSlider: NSSlider {
         onDragStart?()
         super.mouseDown(with: event)
         onDragEnd?()
+    }
+}
+
+extension MainViewController: NSSplitViewDelegate {
+    func splitView(
+        _ splitView: NSSplitView, constrainMinCoordinate proposedMinimumPosition: CGFloat,
+        ofSubviewAt dividerIndex: Int
+    ) -> CGFloat {
+        if dividerIndex == 0 {
+            return CGFloat(PaneWidths.sidebarRange.lowerBound)
+        }
+        let sidebar = splitView.arrangedSubviews.first?.frame.width ?? 0
+        return sidebar + splitView.dividerThickness + CGFloat(PaneWidths.contentMin)
+    }
+
+    func splitView(
+        _ splitView: NSSplitView, constrainMaxCoordinate proposedMaximumPosition: CGFloat,
+        ofSubviewAt dividerIndex: Int
+    ) -> CGFloat {
+        let thickness = splitView.dividerThickness
+        let total = splitView.bounds.width
+        if dividerIndex == 0 {
+            let inspector = splitView.arrangedSubviews.last?.frame.width ?? 0
+            return total - inspector - thickness * 2 - CGFloat(PaneWidths.contentMin)
+        }
+        return total - CGFloat(PaneWidths.inspectorRange.lowerBound) - thickness
+    }
+
+    /// 只有内容栏吸收窗口尺寸变化：侧栏与检查器是用户定的宽度，别被窗口拉扯改掉。
+    func splitView(_ splitView: NSSplitView, shouldAdjustSizeOfSubview view: NSView) -> Bool {
+        view === contentPaneView
+    }
+
+    func splitViewDidResizeSubviews(_ notification: Notification) {
+        guard didRestorePaneWidths else { return }
+        schedulePaneWidthSave()
     }
 }

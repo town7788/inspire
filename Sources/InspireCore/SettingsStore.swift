@@ -80,6 +80,45 @@ public final class SettingsStore: @unchecked Sendable {
         get { defaults.object(forKey: prefix + "bwPreviewEnabled") as? Bool ?? false }
         set { defaults.set(newValue, forKey: prefix + "bwPreviewEnabled") }
     }
+
+    /// 三栏宽度。键名带 v2：历史上有过一次「堆叠态」存档把布局带毒，
+    /// 旧键一律不读；读出来还要夹进合法区间，防止外部改坏的存档撑爆窗口。
+    public var paneWidths: PaneWidths {
+        get {
+            guard let data = defaults.data(forKey: prefix + "paneWidths.v2"),
+                let decoded = try? JSONDecoder().decode(PaneWidths.self, from: data)
+            else { return .standard }
+            return decoded.clamped()
+        }
+        set {
+            guard let data = try? JSONEncoder().encode(newValue.clamped()) else { return }
+            defaults.set(data, forKey: prefix + "paneWidths.v2")
+        }
+    }
+}
+
+/// 三栏宽度（侧栏 | 内容 | 检查器）。内容栏不持久化：它是「剩下的空間」。
+public struct PaneWidths: Codable, Equatable, Sendable {
+    public var sidebar: Double
+    public var inspector: Double
+
+    public static let standard = PaneWidths(sidebar: 220, inspector: 280)
+    public static let sidebarRange: ClosedRange<Double> = 160...420
+    public static let inspectorRange: ClosedRange<Double> = 240...520
+    /// 内容栏下限：低于这个宽度瀑布流只剩一列，拖拽必须在这里停住。
+    public static let contentMin: Double = 420
+
+    public init(sidebar: Double, inspector: Double) {
+        self.sidebar = sidebar
+        self.inspector = inspector
+    }
+
+    public func clamped() -> PaneWidths {
+        PaneWidths(
+            sidebar: min(max(sidebar, Self.sidebarRange.lowerBound), Self.sidebarRange.upperBound),
+            inspector: min(
+                max(inspector, Self.inspectorRange.lowerBound), Self.inspectorRange.upperBound))
+    }
 }
 
 /// 缩略图衬底：透明图（截图/PNG 素材）在不同底色下的可读性差别很大，交给用户选。

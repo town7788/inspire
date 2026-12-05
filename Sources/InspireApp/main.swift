@@ -124,6 +124,9 @@ viewMenu.addItem(
 viewMenu.addItem(
     withTitle: "缩小缩略图", action: #selector(MainViewController.zoomGridOut(_:)),
     keyEquivalent: "-")
+viewMenu.addItem(
+    withTitle: "恢复默认分栏", action: #selector(MainViewController.resetPaneWidthsAction(_:)),
+    keyEquivalent: "")
 viewMenu.addItem(.separator())
 viewMenu.addItem(
     withTitle: "切换布局", action: #selector(MainViewController.cycleLayout(_:)),
