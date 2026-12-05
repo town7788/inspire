@@ -118,6 +118,35 @@ bash scripts/make-dmg.sh            # 产出 build/Inspire-<ver>-unsigned.dmg
 gh release create v<ver> build/Inspire-<ver>-unsigned.dmg --title "..." --notes "..."
 ```
 
+## 七之四、v0.3.7 交付与遗留（2026-12-05）
+
+### 已交付
+
+| 批次 | 内容 |
+|---|---|
+| v0.3.0–0.3.2 | 层级标签、XMP 互操作、智能相册、以图搜图（SigLIP2 真推理 1.06 s/张、dim=768）、五语言、分栏可调、设置六分区、侧栏标签分区 + 英文标签中文化（一词多译） |
+| v0.3.3–0.3.5 | 仅 Apple Silicon 收敛（打包架构闸门）、文案 247 键、搜索谓词（tag:/size:/−ext:/\|）、配色导出（HEX/CSS/ASE）、重复合并三态 + UI、Quick Look 扩展、索引按模型指纹自愈 |
+| v0.3.7 | 三项反馈修复合并发布：① 主窗高度死锁（三栏冗余 `heightAnchor == split.heightAnchor` 与 NSSplitView 冲突，导致只能左右缩放、全屏黑边）② 搜索未覆盖标签（FTS 只索引名称/注释/链接）③ 颜色筛选过松且不排序（改「色差 ≤0.06 且占比 ≥2%」双条件 + 按占比降序） |
+
+`v0.3.6`（窗口修复）与 `v0.3.8`（颜色修复）已并入 `v0.3.7`，不再单独发布。
+
+### 验收基线
+
+`swift run TestMain` **439 条全绿**；`swift build` 零 warning（除 CLT 既有的 ld 搜索路径告警）；
+`python3 scripts/audit-localization.py --strict` 五语言 247 键零缺译、零占位符错配。
+
+### 遗留（未验证 / 未做）
+
+1. **界面点击链路未真机走查**：搜索、颜色点击、重复合并按钮三处只有索引层实测 + 单测背书，自动化点击坐标不稳且重建 App 会触发 keychain 授权弹窗。
+2. **全屏黑边未实机复核**：由「高度死锁已移除」推得。
+3. **仓库 Topics 为空**：`gh repo edit` 因 token 缺 `administration` 权限 403，需网页手动填。
+4. 视频抽帧/内置播放器、多库切换、人脸聚类（竞品建议的 P2 项）未排期。
+
+### 传输环境备注
+
+本机访问 `github.com` 的 **HTTP/2 链路不可用**（`20.205.243.166:443` 超时），HTTP/1.1 可用。
+仓库已固化 `git config --local http.version HTTP/1.1`；`gh` 的 Go 客户端可用 `GODEBUG=http2client=0` 绕过。
+
 ## 八、常用命令
 
 ```bash
