@@ -1723,6 +1723,24 @@ final class MainViewController: NSViewController {
             return
         }
         guard let search = env.search else { return }
+        // 谓词式查询（`tag:海报 size:>1MB -ext:gif`）优先；解析失败回落全文搜索，
+        // 绝不因为语法写错就清空结果。
+        if SearchQuery.looksLikeQuery(q), let predicate = try? SearchQuery.parse(q) {
+            do {
+                var filter = predicate
+                filter.includeDeleted = activeSmart == .trash
+                let ids = try search.filter(filter)
+                activeSearchIDs = ids
+                refreshContent()
+                statusLabel.stringValue = String(
+                    format: L10n.t("谓词「%@」→ %ld 项"), q, ids.count)
+                return
+            } catch {
+                statusLabel.stringValue = String(
+                    format: L10n.t("搜索失败: %@"), String(describing: error))
+                return
+            }
+        }
         do {
             let ids = try search.searchKeywords(q, includeDeleted: activeSmart == .trash)
             activeSearchIDs = ids

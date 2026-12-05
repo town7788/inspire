@@ -206,3 +206,6 @@
 "颜色 %@ → %ld 项（再点同色取消）" = "Color %@ → %ld items (click again to clear)";
 "颜色（hex + OKLab 距离阈值，留空阈值用 0.10）" = "Color (hex + OKLab distance; 0.10 if blank)";
 "高" = "Height";
+
+/* v0.3.5 */
+"谓词「%@」→ %ld 项" = "Query “%@” → %ld items";

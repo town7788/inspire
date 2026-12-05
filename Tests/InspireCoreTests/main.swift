@@ -704,6 +704,27 @@ let tests: [RegisteredTest] = [
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
         try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
     },
+    RegisteredTest("SearchQueryTests.testConjunctionParsesMultipleDimensions") {
+        try SearchQueryTests().testConjunctionParsesMultipleDimensions()
+    },
+    RegisteredTest("SearchQueryTests.testNegationMapsToExcludeDimensions") {
+        try SearchQueryTests().testNegationMapsToExcludeDimensions()
+    },
+    RegisteredTest("SearchQueryTests.testPipeCreatesAnyOfGroups") {
+        try SearchQueryTests().testPipeCreatesAnyOfGroups()
+    },
+    RegisteredTest("SearchQueryTests.testRangesParse") {
+        try SearchQueryTests().testRangesParse()
+    },
+    RegisteredTest("SearchQueryTests.testColorAndQuotedTag") {
+        try SearchQueryTests().testColorAndQuotedTag()
+    },
+    RegisteredTest("SearchQueryTests.testUnknownKeyAndBadValueThrow") {
+        try SearchQueryTests().testUnknownKeyAndBadValueThrow()
+    },
+    RegisteredTest("SearchQueryTests.testLooksLikeQueryDistinguishesFromKeywords") {
+        try SearchQueryTests().testLooksLikeQueryDistinguishesFromKeywords()
+    },
     RegisteredTest("FilterDimensionsTests.testAnyOfGroupIntersectsWithMainFilter") {
         try FilterDimensionsTests().testAnyOfGroupIntersectsWithMainFilter()
     },
