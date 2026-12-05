@@ -27,6 +27,8 @@
 | v0.1.6 | 启动提速（模型校验 stat 指纹缓存，15–30s → <1.5s）、置顶不持久化 | 346 |
 | v0.2.0–0.2.1 | 插件体系：通用 `.inspireplugin`、四型运行器（Window/Inspector/Format/Background）、写 API 门禁、URL 安装与更新检查 | 366 |
 | v0.2.2 | 应用图标、未签名 DMG 脚本、README、Apache-2.0 LICENSE、版本号参数化 | 366 |
+| v0.3.0–0.3.2 | 层级标签、XMP、智能相册、以图搜图（真推理验证）、五语言、分栏可调、设置六分区、标签分区 | 418 |
+| v0.3.3–0.3.5 | 仅 Apple Silicon 收敛、文案补齐 247 键、搜索谓词、配色导出（HEX/CSS/ASE）、重复合并三态+UI、Quick Look 扩展、索引指纹自愈 | 436 |
 
 验收命令：`swift run TestMain`（406 条，约 40s）；`INSPIRE_PERF=1` 追加 5 万基准（约 3 分钟）。
 
@@ -57,6 +59,14 @@
 7. 未签名 App 每次重建都会让系统重新询问文件夹授权；用固定自签证书签名可避免（`scripts/setup-dev-signing.sh`）。
 8. 高频 UI 参数必须节流（滑杆 80ms 防抖），否则自定义布局全量重建拖垮帧率。
 9. 感知哈希（dHash）对「同模板不同内容」会误报，阈值不能放宽；删除类操作前必须实机验证误报率。
+
+10. **`codesign --deep` 会抹掉内嵌 appex 的 entitlements**：正确顺序是主包 `--deep` 在前、appex 单独补签在后；之后 `codesign -vv --deep` 仍通过（嵌套代码不在资源封条内）。
+11. **Quick Look appex 必须带 `com.apple.security.app-sandbox`**：macOS 26/27 的 pkd 完全不登记未沙箱的扩展，`pluginkit -m` 永远查不到，与 hack 无关，纯 entitlement 门槛。
+12. **自签 appex 需 LaunchServices 重扫**：`lsregister -f <App>` 才被收录，`pluginkit -a` 单独用不够。
+13. **`QLPreviewingController` 在 macOS 属于 QuickLookUI**（`QuickLook` 只有旧 C 生成器 API）；CLT-only 工具链可用 `xcrun swiftc -application-extension -Xlinker -e _NSExtensionMain -framework QuickLookUI` 直接出 appex，Swift 6 下需 `@MainActor` 隔离一致性。
+14. **SQLite 封装若走 prepare/step 就只执行单条语句**：一个 `exec` 里塞两条建表语句，只有第一条生效，症状是后续报「no such table」。
+15. **`qlmanage -p` 不会走第三方预览扩展**（系统内建图像预览器接管 `public.image`），判断扩展是否被识别要看 Finder 日志里的 `discovered extensions`。
+16. **本地化审计只扫 `L10n.t("字面量")`**：用变量/计算属性拼文案会逃过审计，新增文案要写成字面量入参。
 
 ## 六、子代理协作经验
 
@@ -92,8 +102,8 @@
 |---|---|
 | 仓库 | https://github.com/town7788/inspire（public） |
 | 分支 | `release` 跟踪 `origin/main`；本地 `feature/*` 历史未推送 |
-| 最新发行 | `v0.3.0`（`dac4198`）https://github.com/town7788/inspire/releases/tag/v0.3.0 |
-| 发行资产 | `Inspire-0.3.0-unsigned.dmg`（13 MB，macOS 14+，含 ONNX）；`Inspire-Legacy-0.3.0-unsigned.dmg`（3.7 MB，通用二进制 x86_64 10.15 / arm64 11.0，不含本地推理） |
+| 最新发行 | `v0.3.5`（`9d7a9f5`）https://github.com/town7788/inspire/releases/tag/v0.3.5 |
+| 发行资产 | `Inspire-0.3.5-unsigned.dmg`（13.2 MB，macOS 14+ / Apple Silicon，含 ONNX 与 Quick Look 扩展） |
 | 历史发行 | `v0.2.0`，资产 `Inspire-0.2.0-unsigned.dmg`（约 12MB） |
 | 许可 | Apache-2.0（LICENSE 已随仓库） |
 | 已知待补 | 仓库 Topics 为空（可选）；正式签名与公证待开发者账号；演示截图未附图 |
