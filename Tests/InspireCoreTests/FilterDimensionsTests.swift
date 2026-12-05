@@ -212,4 +212,55 @@ final class FilterDimensionsTests {
             ItemFilter.self, from: try JSONEncoder().encode(decoded))
         expectEqual(again, decoded)
     }
+
+    // MARK: - 嵌套条件组（v0.3.2）
+
+    /// 语义：主条件 AND（任一组命中）。
+    func testAnyOfGroupIntersectsWithMainFilter() throws {
+        let (search, store, index) = try makeService()
+        try addItem(store, index, id: "keep-red", tags: ["红"], annotation: "标")
+        try addItem(store, index, id: "drop-blue", tags: ["蓝"], annotation: "标")
+        try addItem(store, index, id: "drop-green", tags: ["绿"], annotation: "")
+
+        var filter = ItemFilter()
+        filter.annotationContains = "标"
+        filter.anyOf = [ItemFilter(tagsAny: ["红"])]
+        let ids = try search.filter(filter)
+        // 主条件命中 keep-red/drop-blue，但只有 red 命中「或组」。
+        expectEqual(ids, ["keep-red"])
+    }
+
+    /// 组之间是并集：命中任一组的都要留下来。
+    func testAnyOfGroupsUnion() throws {
+        let (search, store, index) = try makeService()
+        try addItem(store, index, id: "a", tags: ["红"])
+        try addItem(store, index, id: "b", tags: ["蓝"])
+        try addItem(store, index, id: "c", tags: ["绿"])
+
+        var filter = ItemFilter()
+        filter.anyOf = [ItemFilter(tagsAny: ["红"]), ItemFilter(tagsAny: ["蓝"])]
+        let ids = try search.filter(filter)
+        expectEqual(ids, ["a", "b"])
+    }
+
+    /// 组内的 anyOf 必须被忽略（否则递归无底）。
+    func testNestedAnyOfInsideGroupIsIgnored() throws {
+        let (search, store, index) = try makeService()
+        try addItem(store, index, id: "a", tags: ["红"])
+        try addItem(store, index, id: "b", tags: ["蓝"])
+
+        var inner = ItemFilter(tagsAny: ["红"])
+        inner.anyOf = [ItemFilter(tagsAny: ["蓝"])]
+        var filter = ItemFilter()
+        filter.anyOf = [inner]
+        let ids = try search.filter(filter)
+        expectEqual(ids, ["a"], "inner anyOf must be dropped, not OR-expanded")
+    }
+
+    /// 旧存档没有 anyOf 字段，解码后必须是 nil 而不是失败。
+    func testFilterArchiveWithoutAnyOfDecodes() throws {
+        let json = #"{"includeTagDescendants":true,"colorThreshold":0.1,"includeDeleted":false,"shapes":[],"excludeExts":[],"excludeTags":[]}"#
+        let filter = try JSONDecoder().decode(ItemFilter.self, from: Data(json.utf8))
+        expect(filter.anyOf == nil)
+    }
 }

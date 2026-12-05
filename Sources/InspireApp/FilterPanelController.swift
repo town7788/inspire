@@ -24,6 +24,9 @@ final class FilterPanelController: NSWindowController {
     /// 文件夹条件用下拉：原来要求用户手填 `folderID,folderID`，没人知道该填什么。
     /// 选中即按子树命中（`SearchService.filter` 会把 folderIDs 展开成后代集合）。
     private let folderPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
+    /// 或条件组（一层）：与主条件取交集，组内任一命中即可。
+    private let orTagsField = NSTextField()
+    private let orMinStarField = NSTextField()
     private var availableFolders: [FolderRecord] = []
     private let createdFromField = NSTextField()
     private let createdToField = NSTextField()
@@ -149,6 +152,9 @@ final class FilterPanelController: NSWindowController {
         stack.addArrangedSubview(tagsField)
         stack.addArrangedSubview(label("文件夹（含子文件夹）"))
         stack.addArrangedSubview(folderPopUp)
+        stack.addArrangedSubview(label("或条件组（任一命中即可，与上面条件取交集）"))
+        stack.addArrangedSubview(row("标签任一", orTagsField))
+        stack.addArrangedSubview(row("★ ≥", orMinStarField))
         stack.addArrangedSubview(label("创建时间（epoch ms 或 YYYY-MM-DD）"))
         stack.addArrangedSubview(row("起", createdFromField, createdToField))
         stack.addArrangedSubview(label("修改时间（epoch ms 或 YYYY-MM-DD）"))
@@ -176,7 +182,8 @@ final class FilterPanelController: NSWindowController {
 
         for f in [extField, minWidthField, maxWidthField, minHeightField, maxHeightField,
                   minARField, maxARField, minSizeField, maxSizeField,
-                  minStarField, maxStarField, tagsField, folderPopUp, createdFromField,
+                  minStarField, maxStarField, tagsField, folderPopUp, orTagsField,
+                  orMinStarField, createdFromField,
                   createdToField, modifiedFromField, modifiedToField,
                   annotationField, urlField, excludeExtsField, excludeTagsField]
         {
@@ -291,6 +298,17 @@ final class FilterPanelController: NSWindowController {
         }
         if let folderID = folderPopUp.selectedItem?.representedObject as? String {
             filter.folderIDs = [folderID]
+        }
+        let orTags = listValues(orTagsField)
+        let orMinStar = intOrNil(orMinStarField)
+        if !orTags.isEmpty || orMinStar != nil {
+            var group = ItemFilter()
+            if !orTags.isEmpty {
+                group.tagsAny = orTags
+                group.includeTagDescendants = filter.includeTagDescendants
+            }
+            group.minStar = orMinStar
+            filter.anyOf = [group]
         }
         filter.createdFrom = int64OrNil(createdFromField)
         filter.createdTo = int64OrNil(createdToField)

@@ -704,6 +704,18 @@ let tests: [RegisteredTest] = [
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
         try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
     },
+    RegisteredTest("FilterDimensionsTests.testAnyOfGroupIntersectsWithMainFilter") {
+        try FilterDimensionsTests().testAnyOfGroupIntersectsWithMainFilter()
+    },
+    RegisteredTest("FilterDimensionsTests.testAnyOfGroupsUnion") {
+        try FilterDimensionsTests().testAnyOfGroupsUnion()
+    },
+    RegisteredTest("FilterDimensionsTests.testNestedAnyOfInsideGroupIsIgnored") {
+        try FilterDimensionsTests().testNestedAnyOfInsideGroupIsIgnored()
+    },
+    RegisteredTest("FilterDimensionsTests.testFilterArchiveWithoutAnyOfDecodes") {
+        try FilterDimensionsTests().testFilterArchiveWithoutAnyOfDecodes()
+    },
     RegisteredTest("TagVocabularyTests.testKnownTagsMapToChineseDisplayNames") {
         try TagVocabularyTests().testKnownTagsMapToChineseDisplayNames()
     },

@@ -74,6 +74,9 @@ public struct ItemFilter: Equatable, Sendable, Codable {
     /// 排除维：与包含维同时生效时先包含后排除；空集 = 不排除。
     public var excludeExts: Set<String>
     public var excludeTags: Set<String>
+    /// 嵌套条件组（一层）：整体语义是「主条件 AND（任一组命中）」。
+    /// 组的 `anyOf` 会被忽略，避免无限递归。
+    public var anyOf: [ItemFilter]?
 
     public init(
         exts: Set<String>? = nil,
@@ -158,6 +161,7 @@ public struct ItemFilter: Equatable, Sendable, Codable {
         urlContains = try c.decodeIfPresent(String.self, forKey: .urlContains)
         excludeExts = try c.decodeIfPresent(Set<String>.self, forKey: .excludeExts) ?? []
         excludeTags = try c.decodeIfPresent(Set<String>.self, forKey: .excludeTags) ?? []
+        anyOf = try c.decodeIfPresent([ItemFilter].self, forKey: .anyOf)
     }
 }
 
@@ -294,6 +298,20 @@ public struct SearchService {
     /// 基础维 + 形状/颜色/注释/链接/排除维组合筛选，维度间 AND；先包含后排除。
     /// folderIDs 按子树展开（含后代归属）。
     public func filter(_ f: ItemFilter) throws -> [String] {
+        var ids = try filterCore(f)
+        if let groups = f.anyOf, !groups.isEmpty {
+            var union: Set<String> = []
+            for var group in groups {
+                group.anyOf = nil
+                union.formUnion(try filterCore(group))
+            }
+            ids.formIntersection(union)
+        }
+        return ids.sorted()
+    }
+
+    /// 不含嵌套组的基础筛选；`filter` 在其结果上再与「任一组命中」求交。
+    private func filterCore(_ f: ItemFilter) throws -> Set<String> {
         var rows = try index.allItems()
         if !f.includeDeleted {
             rows = rows.filter { !$0.isDeleted }
@@ -366,7 +384,7 @@ public struct SearchService {
         if !excludedTags.isEmpty {
             idSet.subtract(try index.idsByTags(Array(excludedTags), mode: .any))
         }
-        return idSet.sorted()
+        return idSet
     }
 
     /// 标签维：每个标签先按「自身 + 全部后代」求并集，再按 mode 组合各标签的并集。
