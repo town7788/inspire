@@ -1913,9 +1913,12 @@ final class MainViewController: NSViewController {
     }
 
     @objc func showPreferencesAction(_ sender: Any?) {
-        let controller = preferences ?? PreferencesWindowController(settings: env.settings)
+        let controller = preferences ?? PreferencesWindowController(env: env)
         controller.onChange = { [weak self] in
             self?.content.refreshAppearanceFromSettings()
+        }
+        controller.onPaneWidthsChanged = { [weak self] widths in
+            self?.applyPaneWidths(widths)
         }
         preferences = controller
         controller.window?.center()
