@@ -665,6 +665,12 @@ final class MainViewController: NSViewController {
             let set = Set(filterIDs)
             base = base.filter { set.contains($0.id) }
         }
+        // 颜色筛选的结果顺序来自占比（越紫越靠前）；不过滤后重排，这个顺序就丢了。
+        if let colorIDs = activeColorIDs {
+            var rank: [String: Int] = [:]
+            for (index, id) in colorIDs.enumerated() { rank[id] = index }
+            base.sort { (rank[$0.id] ?? Int.max) < (rank[$1.id] ?? Int.max) }
+        }
 
         content.setItems(base)
         statusLabel.stringValue = String(format: L10n.t("%ld 项"), base.count)

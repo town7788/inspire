@@ -14,10 +14,13 @@ public enum SearchError: Error, Equatable, CustomStringConvertible {
 public struct ColorMatch: Equatable, Sendable {
     public var id: String
     public var distance: Double
+    /// 命中色在调色板里的面积占比（0–1）。排序用：占比越大越靠前。
+    public var share: Double
 
-    public init(id: String, distance: Double) {
+    public init(id: String, distance: Double, share: Double = 0) {
         self.id = id
         self.distance = distance
+        self.share = share
     }
 }
 
@@ -42,7 +45,11 @@ public enum AspectShape: String, Codable, Sendable, CaseIterable {
 
 /// 基础维组合筛选：各维度内部 OR、维度之间 AND；nil/空 = 该维不参与。
 public struct ItemFilter: Equatable, Sendable, Codable {
-    public static let defaultColorThreshold = 0.10
+    /// OKLab 距离阈值。0.10 太松——会把「偏紫的深灰」也算成紫色，收到 0.06。
+    public static let defaultColorThreshold = 0.06
+    /// 命中色在调色板里的最小占比：低于 2% 的色块肉眼几乎看不出，
+    /// 不该让整张图因为它被算作「有紫色」。
+    public static let defaultColorMinShare = 0.02
 
     public var exts: Set<String>?
     public var minWidth: Int?
@@ -227,9 +234,11 @@ public struct SearchService {
     }
 
     /// 与 palette10 的 OKLab 距离匹配，按距离升序；`threshold` 可调。
+    /// 按颜色找图：只算「调色板里确有这个色、且占比 ≥ minShare」的素材，
+    /// 并按该色占比降序返回——用户点紫色，最紫的应该排最前。
     public func searchByColor(
         hex: String, threshold: Double = ItemFilter.defaultColorThreshold,
-        includeDeleted: Bool = false
+        minShare: Double = ItemFilter.defaultColorMinShare, includeDeleted: Bool = false
     ) throws -> [ColorMatch] {
         let target = try Self.okLab(hex: hex)
         let active = includeDeleted ? nil : try index.activeIDs()
@@ -237,13 +246,16 @@ public struct SearchService {
         var matches: [ColorMatch] = []
         for (id, json) in try index.palettes() {
             if let active, !active.contains(id) { continue }
-            guard let best = Self.bestPaletteDistance(json: json, target: target),
-                best <= threshold
+            guard
+                let best = Self.bestPaletteMatch(
+                    json: json, target: target, threshold: threshold, minShare: minShare)
             else { continue }
-            matches.append(ColorMatch(id: id, distance: best))
+            matches.append(ColorMatch(id: id, distance: best.distance, share: best.share))
         }
         matches.sort {
-            $0.distance != $1.distance ? $0.distance < $1.distance : $0.id < $1.id
+            if $0.share != $1.share { return $0.share > $1.share }
+            if $0.distance != $1.distance { return $0.distance < $1.distance }
+            return $0.id < $1.id
         }
         return matches
     }
@@ -259,6 +271,41 @@ public struct SearchService {
 
     /// palette JSON 与目标的最近 OKLab 距离；空 palette / 损坏行返回 nil。
     /// 索引可重建：单行 palette 损坏跳过，不阻断颜色筛。
+    /// 在调色板里找「像目标色且占比够大」的色块：按占比降序取第一个达标的。
+    /// 只比距离不看占比，是「点紫色却出来一堆看不出紫色」的根因。
+    static func bestPaletteMatch(
+        json: String, target: OKLab, threshold: Double, minShare: Double
+    ) -> (share: Double, distance: Double)? {
+        let colors = Self.decodePalette(json: json)
+        var best: (share: Double, distance: Double)?
+        for color in colors {
+            guard color.pct >= minShare else { continue }
+            let lab = OKLab(
+                r: Double(color.rgb[0]) / 255,
+                g: Double(color.rgb[1]) / 255,
+                b: Double(color.rgb[2]) / 255)
+            let d = target.distance(to: lab)
+            guard d <= threshold else { continue }
+            if let current = best {
+                if color.pct > current.share
+                    || (color.pct == current.share && d < current.distance)
+                {
+                    best = (color.pct, d)
+                }
+            } else {
+                best = (color.pct, d)
+            }
+        }
+        return best
+    }
+
+    static func decodePalette(json: String) -> [NamedColor] {
+        guard let data = json.data(using: .utf8),
+            let colors = try? JSONDecoder().decode([NamedColor].self, from: data)
+        else { return [] }
+        return colors
+    }
+
     static func bestPaletteDistance(json: String, target: OKLab) -> Double? {
         guard let data = json.data(using: .utf8) else { return nil }
         let colors: [NamedColor]
@@ -423,8 +470,10 @@ public struct SearchService {
         let target = try Self.okLab(hex: hex)
         var hits: Set<String> = []
         for (id, json) in try index.palettes() where candidates.contains(id) {
-            guard let best = Self.bestPaletteDistance(json: json, target: target),
-                best <= threshold
+            guard
+                Self.bestPaletteMatch(
+                    json: json, target: target, threshold: threshold,
+                    minShare: ItemFilter.defaultColorMinShare) != nil
             else { continue }
             hits.insert(id)
         }

@@ -704,6 +704,12 @@ let tests: [RegisteredTest] = [
     RegisteredTest("ModelBundleManagerTests.testInstalledFileURLResolvesNestedManifestPath") {
         try ModelBundleManagerTests().testInstalledFileURLResolvesNestedManifestPath()
     },
+    RegisteredTest("FilterDimensionsTests.testColorMatchRequiresMinimumShare") {
+        try FilterDimensionsTests().testColorMatchRequiresMinimumShare()
+    },
+    RegisteredTest("FilterDimensionsTests.testColorMatchSortsByShareDescending") {
+        try FilterDimensionsTests().testColorMatchSortsByShareDescending()
+    },
     RegisteredTest("SearchServiceTests.testSearchKeywordsMatchesTags") {
         try SearchServiceTests().testSearchKeywordsMatchesTags()
     },

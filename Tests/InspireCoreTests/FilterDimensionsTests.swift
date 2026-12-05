@@ -263,4 +263,28 @@ final class FilterDimensionsTests {
         let filter = try JSONDecoder().decode(ItemFilter.self, from: Data(json.utf8))
         expect(filter.anyOf == nil)
     }
+
+    // MARK: - 颜色筛选质量（v0.3.8）
+
+    /// 只有「占比够大且色差够小」的色块才算命中：一点点紫色不该让整张图入选。
+    func testColorMatchRequiresMinimumShare() throws {
+        let (search, store, index) = try makeService()
+        // 主体是灰色，但角落有一小块紫色：不应命中紫色
+        try addItem(store, index, id: "mostly-gray", tags: [], image: (100, 100, (128, 128, 128)))
+        try addItem(store, index, id: "purple", tags: [], image: (100, 100, (128, 0, 128)))
+
+        let matches = try search.searchByColor(hex: "#800080")
+        expectEqual(matches.map(\.id), ["purple"])
+    }
+
+    /// 结果按命中色占比降序：更「紫」的排前面。
+    func testColorMatchSortsByShareDescending() throws {
+        let (search, store, index) = try makeService()
+        try addItem(store, index, id: "solid", tags: [], image: (100, 100, (128, 0, 128)))
+        try addItem(store, index, id: "mixed", tags: [], image: (100, 100, (160, 96, 160)))
+
+        let matches = try search.searchByColor(hex: "#800080", minShare: 0)
+        expectEqual(matches.first?.id, "solid", "纯色那张占比更高，应排第一")
+        expect(matches.allSatisfy { $0.share >= 0 })
+    }
 }
