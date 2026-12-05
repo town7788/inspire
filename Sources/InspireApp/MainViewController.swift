@@ -161,12 +161,9 @@ final class MainViewController: NSViewController {
         split.addArrangedSubview(contentView)
         split.addArrangedSubview(inspectorView)
 
-        // 高度约束须在子视图挂入 split 后激活（否则无共同祖先直接崩）。
-        NSLayoutConstraint.activate([
-            sidebarView.heightAnchor.constraint(equalTo: split.heightAnchor),
-            contentView.heightAnchor.constraint(equalTo: split.heightAnchor),
-            inspectorView.heightAnchor.constraint(equalTo: split.heightAnchor),
-        ])
+        // 不再给三栏加「高度 == split 高度」的显式约束：NSSplitView 自己就按 bounds
+        // 排布 arrangedSubviews，重复的等高约束会与它的内部尺寸管理形成死锁——表现是
+        // 窗口只能左右拉、上下拉不动，全屏时内容不铺满（上下黑边）。
 
         statusLabel.font = .systemFont(ofSize: 11)
         statusLabel.textColor = .secondaryLabelColor
